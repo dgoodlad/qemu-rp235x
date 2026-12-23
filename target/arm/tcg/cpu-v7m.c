@@ -12,6 +12,7 @@
 #include "cpu.h"
 #include "accel/tcg/cpu-ops.h"
 #include "internals.h"
+#include "target/arm/m-profile-cp.h"
 
 #if !defined(CONFIG_USER_ONLY)
 
@@ -33,8 +34,18 @@ static bool arm_v7m_cpu_exec_interrupt(CPUState *cs, int interrupt_request)
      */
     if (interrupt_request & CPU_INTERRUPT_HARD
         && (armv7m_nvic_can_take_pending_exception(env->nvic))) {
+        bool abandoned = cpu->m_coprocessor_stalled;
+
+        cpu->m_coprocessor_stalled = false;
         cs->exception_index = EXCP_IRQ;
         cs->cc->tcg_ops->do_interrupt(cs);
+        if (abandoned) {
+            MProfileCPClass *cpc = M_PROFILE_CP_GET_CLASS(cpu->m_coprocessor);
+
+            if (cpc->abandon) {
+                cpc->abandon(M_PROFILE_CP(cpu->m_coprocessor), cpu);
+            }
+        }
         ret = true;
     }
     return ret;

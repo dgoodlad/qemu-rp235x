@@ -996,6 +996,10 @@ struct ArchCPU {
     /* For v8M, pointer to the IDAU interface provided by board/SoC */
     Object *idau;
 
+    /* Optional SoC coprocessors on the M-profile extension interface. */
+    Object *m_coprocessor;
+    bool m_coprocessor_stalled;
+
     /* 'compatible' string for this CPU for Linux device trees */
     const char *dtb_compatible;
 

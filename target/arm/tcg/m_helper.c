@@ -11,6 +11,7 @@
 #include "helper.h"
 #include "internals.h"
 #include "cpu-features.h"
+#include "target/arm/m-profile-cp.h"
 #include "gdbstub/helpers.h"
 #include "qemu/main-loop.h"
 #include "qemu/bitops.h"
@@ -24,6 +25,40 @@
 #include "hw/intc/armv7m_nvic.h"
 #endif
 #include "qemu/plugin.h"
+
+void HELPER(v7m_coprocessor)(CPUARMState *env, uint32_t insn)
+{
+    ARMCPU *cpu = env_archcpu(env);
+    unsigned cp = extract32(insn, 8, 4);
+    unsigned perm = extract32(env->v7m.cpacr[env->v7m.secure], cp * 2, 2);
+    int exc;
+
+    if (!(m_profile_cp_mask(cpu) & (1u << cp)) || !perm || perm == 2 ||
+        (perm == 1 && !arm_v7m_is_handler_mode(env) &&
+         (env->v7m.control[env->v7m.secure] & R_V7M_CONTROL_NPRIV_MASK))) {
+        raise_exception_ra(env, EXCP_NOCP, 0, 1, GETPC());
+    }
+    if (!env->v7m.secure && !(env->v7m.nsacr & (1u << cp))) {
+        /* Like the FPU, an NSACR denial targets Secure UsageFault/CFSR. */
+        raise_exception_ra(env, EXCP_NOCP, 0, 3, GETPC());
+    }
+    /* Providers can update shared device state and assert NVIC inputs. */
+    bql_lock();
+    exc = M_PROFILE_CP_GET_CLASS(cpu->m_coprocessor)->execute(
+        M_PROFILE_CP(cpu->m_coprocessor), cpu, insn);
+    bql_unlock();
+    if (exc == M_PROFILE_CP_STALL) {
+        CPUState *cs = CPU(cpu);
+
+        cpu->m_coprocessor_stalled = true;
+        cs->halted = 1;
+        cs->exception_index = EXCP_HLT;
+        cpu_loop_exit_restore(cs, GETPC());
+    }
+    if (exc) {
+        raise_exception_ra(env, exc, 0, 1, GETPC());
+    }
+}
 
 static void v7m_msr_xpsr(CPUARMState *env, uint32_t mask,
                          uint32_t reg, uint32_t val)

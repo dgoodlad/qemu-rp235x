@@ -25,6 +25,7 @@
 #include "exec/page-vary.h"
 #include "system/whpx.h"
 #include "target/arm/idau.h"
+#include "target/arm/m-profile-cp.h"
 #include "qemu/module.h"
 #include "qapi/error.h"
 #include "cpu.h"
@@ -153,6 +154,13 @@ static bool arm_cpu_has_work(CPUState *cs)
         return false;
     }
 
+#ifdef CONFIG_TCG
+    if (cpu->m_coprocessor_stalled) {
+        /* SEV and EXITTB are not coprocessor-transfer interrupts. */
+        return armv7m_nvic_can_take_pending_exception(cpu->env.nvic);
+    }
+#endif
+
     /*
      * A wake-up event should only wake us if we are halted on a WFE
      */
@@ -257,6 +265,7 @@ static void arm_cpu_reset_hold(Object *obj, ResetType type)
     }
 
     memset(env, 0, offsetof(CPUARMState, end_reset_fields));
+    cpu->m_coprocessor_stalled = false;
 
     g_hash_table_foreach(cpu->cp_regs, cp_reg_reset, cpu);
     g_hash_table_foreach(cpu->cp_regs, cp_reg_check_reset, cpu);
@@ -1522,6 +1531,10 @@ static void arm_cpu_post_init(Object *obj)
                                        OBJ_PROP_FLAG_READWRITE);
     }
     if (arm_feature(&cpu->env, ARM_FEATURE_M)) {
+        object_property_add_link(obj, "m-coprocessor", TYPE_M_PROFILE_CP,
+                                 &cpu->m_coprocessor,
+                                 qdev_prop_allow_set_link_before_realize,
+                                 OBJ_PROP_LINK_STRONG);
         /*
          * Initial value of the NS VTOR (for cores without the Security
          * extension, this is the only VTOR)
@@ -2461,6 +2474,13 @@ static const TypeInfo arm_cpu_type_info = {
 
 static void arm_cpu_register_types(void)
 {
+    static const TypeInfo cp_interface = {
+        .name = TYPE_M_PROFILE_CP,
+        .parent = TYPE_INTERFACE,
+        .class_size = sizeof(MProfileCPClass),
+    };
+
+    type_register_static(&cp_interface);
     type_register_static(&arm_cpu_type_info);
 }
 

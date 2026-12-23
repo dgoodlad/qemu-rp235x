@@ -22,6 +22,7 @@
 #include "system/runstate.h"
 #include "target/arm/cpu.h"
 #include "target/arm/cpu-features.h"
+#include "target/arm/m-profile-cp.h"
 #include "exec/cputlb.h"
 #include "exec/memop.h"
 #include "qemu/log.h"
@@ -1365,12 +1366,13 @@ static uint32_t nvic_readl(NVICState *s, uint32_t offset, MemTxAttrs attrs)
     case 0xd84: /* CSSELR */
         return cpu->env.v7m.csselr[attrs.secure];
     case 0xd88: /* CPACR */
-        if (!cpu_isar_feature(aa32_vfp_simd, cpu)) {
+        if (!cpu_isar_feature(aa32_vfp_simd, cpu) && !m_profile_cp_mask(cpu)) {
             return 0;
         }
         return cpu->env.v7m.cpacr[attrs.secure];
     case 0xd8c: /* NSACR */
-        if (!attrs.secure || !cpu_isar_feature(aa32_vfp_simd, cpu)) {
+        if (!attrs.secure || (!cpu_isar_feature(aa32_vfp_simd, cpu) &&
+                              !m_profile_cp_mask(cpu))) {
             return 0;
         }
         return cpu->env.v7m.nsacr;
@@ -1870,15 +1872,26 @@ static void nvic_writel(NVICState *s, uint32_t offset, uint32_t value,
         }
         break;
     case 0xd88: /* CPACR */
-        if (cpu_isar_feature(aa32_vfp_simd, cpu)) {
-            /* We implement only the Floating Point extension's CP10/CP11 */
-            cpu->env.v7m.cpacr[attrs.secure] = value & (0xf << 20);
+    {
+        uint32_t mask = cpu_isar_feature(aa32_vfp_simd, cpu) ? 0xf << 20 : 0;
+        unsigned cp;
+
+        for (cp = 0; cp < 8; cp++) {
+            if (m_profile_cp_mask(cpu) & (1u << cp)) {
+                mask |= 3u << (cp * 2);
+            }
         }
+        cpu->env.v7m.cpacr[attrs.secure] = value & mask;
         break;
+    }
     case 0xd8c: /* NSACR */
-        if (attrs.secure && cpu_isar_feature(aa32_vfp_simd, cpu)) {
-            /* We implement only the Floating Point extension's CP10/CP11 */
-            cpu->env.v7m.nsacr = value & (3 << 10);
+        if (attrs.secure) {
+            uint32_t mask = m_profile_cp_mask(cpu);
+
+            if (cpu_isar_feature(aa32_vfp_simd, cpu)) {
+                mask |= 3 << 10;
+            }
+            cpu->env.v7m.nsacr = value & mask;
         }
         break;
     case 0xd90: /* MPU_TYPE */

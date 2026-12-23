@@ -100,6 +100,7 @@ struct ARMv7MState {
     /* MemoryRegion the board provides to us (with its devices, RAM, etc) */
     MemoryRegion *board_memory;
     Object *idau;
+    Object *m_coprocessor;
     uint32_t init_svtor;
     uint32_t init_nsvtor;
     uint32_t mpu_ns_regions;

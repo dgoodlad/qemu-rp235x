@@ -743,6 +743,11 @@ static bool trans_NOCP(DisasContext *s, arg_nocp *a)
     }
 
     if (a->cp != 10) {
+        if (a->cp < 8) {
+            gen_helper_v7m_coprocessor(tcg_env, tcg_constant_i32(s->insn));
+            s->base.is_jmp = DISAS_UPDATE_EXIT;
+            return true;
+        }
         gen_exception_insn(s, 0, EXCP_NOCP, syn_uncategorized());
         return true;
     }
