@@ -676,6 +676,7 @@ config RP2350
     default y
     depends on TCG && ARM
     select ARM_V7M
+    select RP2350_SPI
 
 config ARMSSE
     bool
