@@ -678,6 +678,7 @@ config RP2350
     select ARM_V7M
     select RP2350_SPI
     select RP2350_I2C
+    select SSI
 
 config ARMSSE
     bool
