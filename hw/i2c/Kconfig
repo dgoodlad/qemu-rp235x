@@ -58,6 +58,18 @@ config CST816D
     bool
     select I2C
 
+config QMI8658C
+    bool
+    select I2C
+
 config FT6336U
+    bool
+    select I2C
+
+config ES8311
+    bool
+    select I2C
+
+config AXP2101
     bool
     select I2C
