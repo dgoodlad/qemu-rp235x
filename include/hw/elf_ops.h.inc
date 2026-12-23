@@ -433,8 +433,9 @@ static ssize_t glue(load_elf, SZ)(const char *name, int fd,
             }
 
             if (file_size > 0) {
-                if (g_mapped_file_get_length(mapped_file) <
-                    file_size + data_offset) {
+                if (data_offset > g_mapped_file_get_length(mapped_file) ||
+                    file_size > g_mapped_file_get_length(mapped_file) -
+                                data_offset) {
                     goto fail;
                 }
 
