@@ -44,8 +44,10 @@ Limits
   showed the next one.
 * Code that forces instructions while a state machine runs can race its clock,
   as the Pico SDK's ``pio_sm_drain_tx_fifo()`` does. The outcome then depends on
-  the ``-icount`` shift. With ``quick-mode=on`` the PIO also runs up to 256
-  cycles at once, and ``pio_i2c_bus_scan`` hangs.
+  the ``-icount`` shift and on QEMU's random numbers, which also decide XIP cache
+  replacement. At ``shift=3``, ``pio_i2c_bus_scan`` hung in 3 of 28 runs. ``-seed N``
+  makes a run repeatable: of seeds 1 to 14, only 6 and 11 hung. With
+  ``quick-mode=on`` the PIO also runs up to 256 cycles at once, and the scan hangs.
 * All three blocks run from the system clock. Each may be gated, but not run at a
   different rate.
 * A state machine in an indexed RX FIFO mode raises no DMA requests, for its TX
