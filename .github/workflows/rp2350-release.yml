@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Publishes a prebuilt qemu-system-arm for tags named rp2350-YYYY-MM-DD.N.
+# A manual run builds and tests the same archive without publishing it.
+#
+# The binary uses the build host's GLib and pixman, so it runs on Ubuntu 24.04.
+
+name: RP2350 release
+
+on:
+  push:
+    tags: ['rp2350-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Choose the version
+        id: version
+        run: |
+          version=dryrun-$GITHUB_SHA
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version=$GITHUB_REF_NAME
+            if ! [[ $version =~ ^rp2350-[0-9]{4}-[0-9]{2}-[0-9]{2}\.[1-9][0-9]*$ ]]; then
+              echo "::error::Name release tags rp2350-YYYY-MM-DD.N, not $version"
+              exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build \
+            libglib2.0-dev libpixman-1-dev libfdt-dev python3-venv
+      - name: Build
+        run: python3 -B tests/rp2350/check.py --build
+      - name: Package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: scripts/rp2350-package.sh build/rp2350-release "$VERSION" dist
+      - name: Run the QTests on the packaged binary
+        run: |
+          mkdir unpacked
+          tar -C unpacked -xzf dist/*.tar.gz
+          root=$(echo "$PWD"/unpacked/*)
+          cat "$root/BUILDINFO"
+          "$root/qemu-system-arm" -M help | grep '^rp2350'
+          tests=()
+          for source in tests/qtest/rp2350-*-test.c; do
+            tests+=("tests/qtest/$(basename "$source" .c)")
+          done
+          ninja -C build/rp2350-release "${tests[@]}"
+          for t in "${tests[@]}"; do
+            echo "::group::$t"
+            QTEST_QEMU_BINARY="$root/qemu-system-arm" timeout 300 "build/rp2350-release/$t"
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: rp2350-release
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: rp2350-release
+          path: dist
+      - name: Create the release
+        working-directory: dist
+        run: |
+          sha256sum -c SHA256SUMS
+          archive=$(echo *.tar.gz)
+          {
+            echo "\`qemu-system-arm\` with the RP2350 machines, for Ubuntu 24.04 on x86-64."
+            echo "Install \`libglib2.0-0t64 libpixman-1-0 libfdt1\` first."
+            echo
+            echo '```'
+            cat SHA256SUMS
+            tar -xzOf "$archive" --wildcards '*/BUILDINFO'
+            echo '```'
+          } > notes.md
+          # Users may pin the hash, so this fails rather than replace a release.
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md \
+            "$archive" SHA256SUMS
