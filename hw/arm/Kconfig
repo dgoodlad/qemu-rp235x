@@ -677,6 +677,7 @@ config RP2350
     depends on TCG && ARM
     select ARM_V7M
     select RP2350_SPI
+    select RP2350_I2C
 
 config ARMSSE
     bool
