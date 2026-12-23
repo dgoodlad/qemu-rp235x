@@ -206,6 +206,28 @@ int64_t qemu_clock_deadline_ns_all(QEMUClockType type, int attr_mask);
 void qemu_clock_notify(QEMUClockType type);
 
 /**
+ * qemu_clock_notify_expired:
+ * @type: the clock type
+ *
+ * Like qemu_clock_notify(), but only for timer lists with an expired timer.
+ * A list with nothing due has no work for its owner, so waking it (for an
+ * AioContext, an eventfd write and a contended BQL) is skipped.
+ */
+void qemu_clock_notify_expired(QEMUClockType type);
+
+/**
+ * qemu_clock_notify_main_and_expired:
+ * @type: the clock type
+ *
+ * Like qemu_clock_notify(), but skip timer lists other than the main loop's
+ * that have no expired timer. The main loop's list is notified
+ * unconditionally, in its usual position in the scan, so its callback (under
+ * icount, a kick of the running vCPU) has the same effect on scheduling as
+ * with qemu_clock_notify().
+ */
+void qemu_clock_notify_main_and_expired(QEMUClockType type);
+
+/**
  * qemu_clock_enable:
  * @type: the clock type
  * @enabled: true to enable, false to disable

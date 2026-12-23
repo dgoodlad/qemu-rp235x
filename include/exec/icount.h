@@ -30,6 +30,13 @@ extern bool icount_batch_idle;
 extern bool icount_kick_external;
 /* Idle warps taken in the vCPU thread, ns they advanced, idle waits sent to the main loop. */
 extern uint64_t icount_idle_warps, icount_idle_warped_ns, icount_idle_main_waits;
+/* Startup choice of the timer lists a reached icount deadline notifies. */
+typedef enum {
+    ICOUNT_WAKE_ALL = 0,       /* every list (upstream behaviour) */
+    ICOUNT_WAKE_EXPIRED,       /* only lists with an expired timer */
+    ICOUNT_WAKE_MAIN_EXPIRED,  /* the main loop's list, and expired others */
+} ICountWake;
+extern ICountWake icount_wake;
 #define icount_enabled() (use_icount)
 #else
 #define icount_enabled() ICOUNT_DISABLED

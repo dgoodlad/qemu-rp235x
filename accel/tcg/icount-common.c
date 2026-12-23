@@ -52,6 +52,7 @@ bool icount_align_option;
 bool icount_batch_idle;
 bool icount_kick_external;
 uint64_t icount_idle_warps, icount_idle_warped_ns, icount_idle_main_waits;
+ICountWake icount_wake;
 
 /* Do not count executed instructions */
 ICountMode use_icount = ICOUNT_DISABLED;

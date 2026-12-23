@@ -68,8 +68,19 @@ static int64_t icount_get_limit(void)
 
 static void icount_notify_aio_contexts(void)
 {
-    /* Wake up other AioContexts.  */
-    qemu_clock_notify(QEMU_CLOCK_VIRTUAL);
+    /*
+     * Wake up other AioContexts that have a due timer. Under icount their
+     * poll timeouts ignore the virtual clock, so a context whose timers are
+     * all in the future has nothing to run, and a later call (made whenever
+     * a virtual deadline is reached) wakes it once one has expired.
+     */
+    if (replay_mode != REPLAY_MODE_NONE || icount_wake == ICOUNT_WAKE_ALL) {
+        qemu_clock_notify(QEMU_CLOCK_VIRTUAL);
+    } else if (icount_wake == ICOUNT_WAKE_EXPIRED) {
+        qemu_clock_notify_expired(QEMU_CLOCK_VIRTUAL);
+    } else {
+        qemu_clock_notify_main_and_expired(QEMU_CLOCK_VIRTUAL);
+    }
     qemu_clock_run_timers(QEMU_CLOCK_VIRTUAL);
 }
 
