@@ -1128,7 +1128,19 @@ static uint32_t nvic_readl(NVICState *s, uint32_t offset, MemTxAttrs attrs)
         if (!arm_feature(&cpu->env, ARM_FEATURE_V7)) {
             goto bad_offset;
         }
-        return cpu->env.v7m.scr[attrs.secure];
+        val = cpu->env.v7m.scr[attrs.secure];
+        if (s->scr_deep_sleep_rw) {
+            uint32_t shared = cpu->env.v7m.scr[M_REG_S];
+
+            val &= ~(R_V7M_SCR_SLEEPDEEP_MASK | R_V7M_SCR_SLEEPDEEPS_MASK);
+            if (attrs.secure || !(shared & R_V7M_SCR_SLEEPDEEPS_MASK)) {
+                val |= shared & R_V7M_SCR_SLEEPDEEP_MASK;
+            }
+            if (attrs.secure) {
+                val |= shared & R_V7M_SCR_SLEEPDEEPS_MASK;
+            }
+        }
+        return val;
     case 0xd14: /* Configuration Control.  */
         /*
          * Non-banked bits: BFHFNMIGN (stored in the NS copy of the register)
@@ -1692,6 +1704,27 @@ static void nvic_writel(NVICState *s, uint32_t offset, uint32_t value,
     case 0xd10: /* System Control.  */
         if (!arm_feature(&cpu->env, ARM_FEATURE_V7)) {
             goto bad_offset;
+        }
+        if (s->scr_deep_sleep_rw) {
+            uint32_t shared = cpu->env.v7m.scr[M_REG_S];
+
+            /* DEEP/DEEPS are not banked. NS cannot change DEEPS, or
+             * DEEP while DEEPS is set. NS aliases obey the same rules.
+             * This models storage only, not a different WFI/WFE state.
+             */
+            if (attrs.secure) {
+                shared = value;
+            } else if (!(shared & R_V7M_SCR_SLEEPDEEPS_MASK)) {
+                shared = value & R_V7M_SCR_SLEEPDEEP_MASK;
+            }
+            shared &= R_V7M_SCR_SLEEPDEEP_MASK | R_V7M_SCR_SLEEPDEEPS_MASK;
+            cpu->env.v7m.scr[attrs.secure] = value &
+                (R_V7M_SCR_SEVONPEND_MASK | R_V7M_SCR_SLEEPONEXIT_MASK);
+            cpu->env.v7m.scr[M_REG_S] =
+                (cpu->env.v7m.scr[M_REG_S] &
+                 ~(R_V7M_SCR_SLEEPDEEP_MASK | R_V7M_SCR_SLEEPDEEPS_MASK)) |
+                shared;
+            break;
         }
         /* We don't implement deep-sleep so these bits are RAZ/WI.
          * The other bits in the register are banked.
@@ -2661,6 +2694,8 @@ static const Property props_nvic[] = {
      * to use a reasonable default.
      */
     DEFINE_PROP_UINT8("num-prio-bits", NVICState, num_prio_bits, 0),
+    /* Preserve legacy RAZ/WI unless a board opts into SCR storage. */
+    DEFINE_PROP_BOOL("scr-deep-sleep-rw", NVICState, scr_deep_sleep_rw, false),
 };
 
 static void armv7m_nvic_reset(DeviceState *dev)
