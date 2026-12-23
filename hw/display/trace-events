@@ -226,3 +226,5 @@ apple_gfx_iosfc_unmap_memory(void *a, void *b, void *c, void *d, void *e, void *
 apple_gfx_iosfc_unmap_memory_region(void* mem, void *region) "unmapping @ %p from memory region %p"
 apple_gfx_iosfc_raise_irq(uint32_t vector) "vector=0x%x"
 
+# st7789t3.c: full GRAM at the last pixel of each completed window.
+rp2350_profile_panel(unsigned x0, unsigned y0, unsigned x1, unsigned y1, uint32_t control, const char *sha256) "window=%u,%u,%u,%u control=%x gram=%s"

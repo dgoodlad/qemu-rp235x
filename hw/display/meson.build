@@ -142,3 +142,6 @@ endif
 system_ss.add(when: 'CONFIG_OMAP', if_true: files('omap_lcdc.c'))
 
 modules += { 'hw-display': hw_display_modules }
+
+system_ss.add(when: 'CONFIG_RP2350',
+              if_true: files('st7789t3.c', 'rp2350-panel.c', 'rp2350-pio-panel.c'))
