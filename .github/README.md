@@ -1,16 +1,16 @@
 # qemu-rp235x
 
-A QEMU fork that emulates the Raspberry Pi RP2350 microcontroller and the parts on two
-Waveshare touch-screen boards. It is based on QEMU 11.0.5.
+A QEMU fork that emulates the Raspberry Pi RP2350 microcontroller, the Pico 2 board and
+two Waveshare touch-screen boards. It is based on QEMU 11.0.5.
 
 It runs the unmodified RP2350 boot ROM, both Arm Cortex-M33 cores and flash images,
 with the chip's security checks on every memory access. You can read the
 display, inject touches and feed the camera from a script.
 
 > [!IMPORTANT]
-> **Most Pico programs do not run yet.** Selecting a UART pin, or calling the Pico SDK's
-> `gpio_init()`, stops the program with a fault. There is no plain Pico 2 board, USB,
-> ADC, UART output or RISC-V core. See [what is missing](../docs/system/arm/rp2350.rst#missing-devices-and-limits).
+> **Many Pico programs do not run yet.** The Pico SDK's `hello_serial` and `blink_simple`
+> run unmodified. There is no USB, ADC, second UART, double-precision coprocessor or RISC-V
+> core. See [what is missing](../docs/system/arm/rp2350.rst#missing-devices-and-limits).
 
 This is an independent project. It is not part of QEMU, and Raspberry Pi and Waveshare
 have no part in it. Please do not report its bugs to QEMU.
@@ -21,10 +21,10 @@ The RP2350 code was written with the help of AI tools.
 
 | Area | Support |
 | --- | --- |
-| CPU | Two Cortex-M33 cores, TrustZone, MPU, RCP coprocessor |
+| CPU | Two Cortex-M33 cores, TrustZone, MPU, RCP and GPIO coprocessors |
 | Memory | Boot ROM, SRAM, read-only flash through the XIP cache and QMI |
 | Security | ACCESSCTRL and DMA permissions, GPIO masks, synthetic OTP for secure boot |
-| Peripherals | PIO, DMA, SPI, I2C, PWM, TIMER0, TRNG, SHA-256, watchdog, clocks, GPIO |
+| Peripherals | PIO, DMA, UART0, SPI, I2C, PWM, TIMER0, TRNG, SHA-256, watchdog, clocks, GPIO |
 | Displays | ST7789T3 (240x320) and ST7796S (320x480) |
 | Touch | CST816D and FT6336U |
 | Other parts | OV5640 camera control with synthetic images; register storage for the QMI8658C, ES8311 and AXP2101 |

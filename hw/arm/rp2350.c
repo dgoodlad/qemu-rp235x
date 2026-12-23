@@ -10,6 +10,7 @@
 #include "qapi/visitor.h"
 #include "qemu/bswap.h"
 #include "qemu/error-report.h"
+#include "qemu/log.h"
 #include "qemu/main-loop.h"
 #include "exec/icount.h"
 #include "exec/translation-block.h"
@@ -1805,32 +1806,97 @@ static int rp2350_dcp(RP2350MachineState *s, ARMCPU *cpu, uint32_t insn)
     return EXCP_NOCP;
 }
 
+/* Datasheet 3.6.1.1 to 3.6.1.4, Tables 109 to 112. */
+static void rp2350_gpioc_write(RP2350MachineState *s, bool secure, bool pair,
+                               unsigned op, unsigned crm, uint32_t rt,
+                               uint32_t rt2)
+{
+    static const RP2350SIOWrite ops[] = {
+        RP2350_SIO_PUT, RP2350_SIO_XOR, RP2350_SIO_SET, RP2350_SIO_CLR
+    };
+    RP2350SIOWrite write = ops[op & 3];
+    uint64_t data = 0, written = 0;
+    uint64_t allowed = secure ? UINT64_MAX :
+        s->gpio_nsmask[0] | (uint64_t)s->gpio_nsmask[1] << 32;
+
+    if (op < 4) {
+        /* Whole registers: one half, or both together. */
+        unsigned shift = crm & 1 ? 32 : 0;
+
+        data = pair ? rt | (uint64_t)rt2 << 32 : (uint64_t)rt << shift;
+        written = pair ? UINT64_MAX : (uint64_t)UINT32_MAX << shift;
+    } else if (op < 8) {
+        /* Pin number in Rt; pairs take its value or a condition in Rt2. */
+        bool value = pair ? rt2 & 1 : true;
+
+        if (rt < 64) {
+            written = UINT64_C(1) << rt;
+        }
+        if (write == RP2350_SIO_PUT) {
+            write = value ? RP2350_SIO_SET : RP2350_SIO_CLR;
+            value = true;
+        }
+        data = value ? written : 0;
+    } else if (rt2 < 2) {
+        /* Rt2 selects the register. */
+        data = (uint64_t)rt << (32 * rt2);
+        written = (uint64_t)UINT32_MAX << (32 * rt2);
+    }
+    if (!written) {
+        /* The datasheet does not say what these do. */
+        qemu_log_mask(LOG_GUEST_ERROR, "rp2350: GPIO coprocessor write to %s "
+                      "0x%x ignored\n", op < 8 ? "pin" : "register",
+                      op < 8 ? rt : rt2);
+        return;
+    }
+    rp2350_spi_wire_observe(s, true);
+    rp2350_sio_gpio_update(s->sio_gpio, crm >> 2, write, data,
+                           written & allowed);
+}
+
 static int rp2350_gpioc(RP2350MachineState *s, ARMCPU *cpu, uint32_t insn)
 {
+    /* SIO's OUT, OE and IN registers for the low pins, by CRm[3:2]. */
+    static const uint8_t registers[] = { 0x10, 0x30, 0x04 };
     CPUARMState *env = &cpu->env;
     unsigned core = cpu == s->core[1].cpu;
     unsigned rt = extract32(insn, 12, 4), rt2 = extract32(insn, 16, 4);
-    bool pair = (insn & 0xfff00fff) == 0xec500008;
+    unsigned crm = insn & 15, group = crm >> 2;
+    bool pair = (insn & 0xffe00000) == 0xec400000; /* MCRR, MRRC */
+    bool single = (insn & 0xff0f00f0) == 0xee000010; /* MCR, MRC: CRn, opc2 0 */
+    bool read = insn & (1u << 20);
+    unsigned op = pair ? extract32(insn, 4, 4) : extract32(insn, 21, 3);
     uint64_t lo, hi;
     MemTxAttrs attrs = { .secure = env->v7m.secure };
 
-    /* Datasheet3.6.1.5, Table113: only low/high/paired input sampling.
-     * GPIO output/OE state, writes and reserved forms remain unsupported.
-     * Reject DDI0553A.m C2.4.94/95 UNPREDICTABLE SP destinations rather than
-     * giving them sampling semantics; this is not a required silicon fault. */
-    if (!pair && (insn & 0xffff0ffe) != 0xee100018) {
+    /*
+     * Datasheet 3.6.1.6: every combination missing from Tables 109 to 113 is
+     * reserved. Only the whole-register forms can name the high pins in CRm.
+     */
+    if ((!pair && !single) || (crm & 2) || group > (read ? 2 : 1) ||
+        ((crm & 1) && (pair || op > 3)) ||
+        (read ? op != 0 : pair ? op > 11 : op == 4)) {
         return EXCP_NOCP;
     }
-    if (rt == 13 || (pair && (rt2 == 13 || rt == 15 || rt2 == 15 ||
-                              rt == rt2))) {
+    /*
+     * Reject DDI0553A.m C2.4.94/95 UNPREDICTABLE operands rather than
+     * giving them a meaning; this is not a required silicon fault.
+     */
+    if (rt == 13 || (pair && (rt2 == 13 || rt == 15 || rt2 == 15)) ||
+        (pair && read && rt == rt2) || (single && !read && rt == 15)) {
         return EXCP_UDEF;
+    }
+    if (!read) {
+        rp2350_gpioc_write(s, env->v7m.secure, pair, op, crm, env->regs[rt],
+                           env->regs[rt2]);
+        return 0;
     }
     /* Reuse SIO's explicit-input requirement and live GPIO_NSMASK filtering.
      * BQL covers both reads: no pin update may interleave the pair. */
-    if (rp2350_cpuid_read(&s->port[core], pair || !(insn & 1) ? 4 : 8,
+    if (rp2350_cpuid_read(&s->port[core], registers[group] + 4 * (crm & 1),
                          &lo, 4, attrs) != MEMTX_OK ||
-        (pair && rp2350_cpuid_read(&s->port[core], 8, &hi, 4, attrs) !=
-                 MEMTX_OK)) {
+        (pair && rp2350_cpuid_read(&s->port[core], registers[group] + 4, &hi,
+                                   4, attrs) != MEMTX_OK)) {
         return EXCP_NOCP;
     }
     if (pair) {

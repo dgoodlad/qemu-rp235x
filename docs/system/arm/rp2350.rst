@@ -34,7 +34,7 @@ Supported devices
 -----------------
 
 * Two Cortex-M33 cores with FPU, MPU, SAU and the RP2350 IDAU
-* RCP coprocessor; the DCP and GPIO coprocessors only in part (see below)
+* RCP and GPIO coprocessors; the DCP only in part (see below)
 * Boot ROM, 520 KiB SRAM, boot RAM, XIP cache and QMI with a read-only flash
 * ACCESSCTRL, with permission checks on every CPU and DMA access
 * Clocks, PLLs, crystal and ring oscillators, resets, PSM, watchdog, ticks
@@ -57,12 +57,19 @@ Board parts:
 Missing devices and limits
 --------------------------
 
-Ordinary Pico programs do not run yet:
+Simple Pico SDK programs that use the UART, GPIO outputs, timers and both cores
+run unmodified. Others stop at something in this list:
 
+* Reading a GPIO input that nothing drives gives a bus fault, even with a pull
+  enabled. Nothing drives the pins of ``rp2350-pico2``, so ``gpio_get()``
+  stops a program there. To give every input a fixed level, replace
+  ``qspi-inputs=2`` with ``digital-inputs=0x0800000000000000`` and add the bits
+  of the pins that are high.
 * UART0 passes bytes straight to and from ``-serial``, whatever the baud rate
   and the pins are set to. Its pins carry no signal, and it does not work with
   DMA.
-* GPIO coprocessor writes are missing, so ``gpio_init()`` in the Pico SDK faults.
+* When ``main()`` returns, the Pico SDK stops the core at a breakpoint. On a
+  chip the other core runs on. Here QEMU ends with ``Lockup``.
 * The DCP supports only the control instructions the SDK's startup code uses.
   SDK double-precision arithmetic faults.
 * UART1, TIMER1, ADC, HSTX, USB (beyond its memory), the interpolators, TMDS
@@ -104,6 +111,24 @@ keys and a made-up chip ID. ``-seed N`` makes the TRNG repeatable.
 The ROM needs a valid image in flash. Without one it tries USB boot, which the
 model lacks, and QEMU ends with ``Lockup``.
 
+For a Pico SDK program built for ``PICO_BOARD=pico2``, pad its ``.bin`` file to
+4 MiB. Its UART output appears on the terminal:
+
+.. code-block:: bash
+
+  $ cp hello_serial.bin flash.bin
+  $ truncate -s 4M flash.bin
+  $ qemu-system-arm -M rp2350-pico2,qspi-inputs=2 \
+      -accel tcg,thread=single -icount shift=3,sleep=on \
+      -bios bootrom-combined.bin \
+      -global rp2350-otp.synthetic-fixture=on \
+      -drive if=none,id=flash,format=raw,readonly=on,file=flash.bin \
+      -device w25q32rv-jq-ro,bus=qmi0,drive=flash \
+      -display none -serial mon:stdio
+
+``sleep=on`` waits while the program sleeps, so it prints once a second.
+``sleep=off`` skips that time.
+
 To test secure boot, keep ``synthetic-fixture=on`` and add ``-global
 rp2350-otp.fixture-rows=FILE``. The file holds 0xf80 or 0x1000 little-endian
 32-bit words, one for each 24-bit OTP row. With that file, ``-global
@@ -137,8 +162,9 @@ Machine options
   bits 2 to 5 data.
 
 ``digital-inputs=V``
-  Fixed levels for all GPIO inputs. It disconnects the board's parts, so it
-  suits CPU tests only. It excludes ``qspi-inputs``.
+  Fixed levels for all GPIO inputs. It disconnects the parts of the
+  Waveshare boards, so there it suits CPU tests only. It excludes
+  ``qspi-inputs``.
 
 ``camera-dvp-source=off|pattern|raw``, ``camera-dvp-file=PATH``, ``camera-dvp-pclk-hz=N``
   Synthetic camera images; see :doc:`/specs/rp2350-camera`.

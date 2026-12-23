@@ -15,7 +15,7 @@ probe gpioc_hi, mrc p0, #0, r0, c0, c9
 probe gpioc_pair, mrrc p0, #0, r0, r1, c8
 probe gpioc_bad_op, mrc p0, #1, r0, c0, c8
 probe gpioc_bad_form, mrc2 p0, #0, r0, c0, c8
-probe gpioc_output, mrc p0, #0, r0, c0, c0
+probe gpioc_reserved, mrc p0, #0, r0, c0, c2
 probe gpioc_write, mcr p0, #0, r0, c0, c8
 probe gpioc_cdp, cdp p0, #0, c0, c0, c8, #0
 probe gpioc_bad_pair, mrrc p0, #1, r0, r1, c8

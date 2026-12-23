@@ -39,33 +39,44 @@ MemTxResult rp2350_sio_gpio_read(DeviceState *dev, hwaddr offset,
     return MEMTX_OK;
 }
 
+void rp2350_sio_gpio_update(DeviceState *dev, bool oe, RP2350SIOWrite op,
+                            uint64_t data, uint64_t mask)
+{
+    RP2350SIOGPIO *s = RP2350_SIO_GPIO(dev);
+    uint32_t *reg = oe ? s->oe : s->out;
+    uint64_t value = reg[0] | (uint64_t)reg[1] << 32;
+
+    mask &= UINT64_C(0xff00ffffffffffff);
+    data &= mask;
+    switch (op) {
+    case RP2350_SIO_PUT:
+        value = (value & ~mask) | data;
+        break;
+    case RP2350_SIO_SET:
+        value |= data;
+        break;
+    case RP2350_SIO_CLR:
+        value &= ~data;
+        break;
+    case RP2350_SIO_XOR:
+        value ^= data;
+        break;
+    }
+    reg[0] = value;
+    reg[1] = value >> 32;
+    sio_publish(s);
+}
+
 MemTxResult rp2350_sio_gpio_write(DeviceState *dev, hwaddr offset,
                                 uint32_t data, uint32_t mask)
 {
-    RP2350SIOGPIO *s = RP2350_SIO_GPIO(dev);
-    unsigned hi = (offset >> 2) & 1;
-    uint32_t *reg;
+    unsigned shift = offset & 4 ? 32 : 0;
 
     if (offset < 0x10 || offset >= 0x50 || (offset & 3)) {
         return MEMTX_DECODE_ERROR;
     }
-    mask &= hi ? 0xff00ffff : UINT32_MAX;
-    reg = offset >= 0x30 ? &s->oe[hi] : &s->out[hi];
-    switch (((offset - 0x10) % 0x20) / 8) {
-    case 0:
-        *reg = (*reg & ~mask) | (data & mask);
-        break;
-    case 1:
-        *reg |= data & mask;
-        break;
-    case 2:
-        *reg &= ~(data & mask);
-        break;
-    case 3:
-        *reg ^= data & mask;
-        break;
-    }
-    sio_publish(s);
+    rp2350_sio_gpio_update(dev, offset >= 0x30, ((offset - 0x10) % 0x20) / 8,
+                           (uint64_t)data << shift, (uint64_t)mask << shift);
     return MEMTX_OK;
 }
 

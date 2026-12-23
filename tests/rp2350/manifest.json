@@ -261,7 +261,7 @@
     },
     "60": {
       "id": "B05-gpioc-input-sampling-and-access",
-      "source": "RP2350 sections3.6.1.5/Table113 and9.9: input-only GPIOC low/high/paired reads reuse explicit SIO fixture and live GPIO_NSMASK filtering. Both CPUs test Secure privileged/user, genuine NSP/NSU, two asymmetric mask profiles, paired order and APSR destination. Disabled/privileged-only/reserved CPACR, NSACR denial, unsupported output/write/CDP/opcode/MRC2/pair forms require exact UsageFault PC/status. DDI0553A.m C2.4.94/95 UNPREDICTABLE SP operands reject with model-UNDEF; three raw probes check exact PCs and preserved SP, not required silicon faults. No outputs/OE, physical pin, same-cycle timing or silicon qualification",
+      "source": "RP2350 sections3.6.1.5/Table113 and9.9: input-only GPIOC low/high/paired reads reuse explicit SIO fixture and live GPIO_NSMASK filtering. Both CPUs test Secure privileged/user, genuine NSP/NSU, two asymmetric mask profiles, paired order and APSR destination. Disabled/privileged-only/reserved CPACR, NSACR denial, reserved register/write/CDP/opcode/MRC2/pair forms require exact UsageFault PC/status. DDI0553A.m C2.4.94/95 UNPREDICTABLE SP operands reject with model-UNDEF; three raw probes check exact PCs and preserved SP, not required silicon faults. No outputs/OE, physical pin, same-cycle timing or silicon qualification",
       "timeout_seconds": 10,
       "initial_state": "RAM bootstrap; salts invalid; no ROM execution; digital inputs 9400800184218142 (not physical pins)",
       "cores": [

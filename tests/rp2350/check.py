@@ -249,7 +249,7 @@ def drivers(qemu, a2, a4):
         output = OUT / '-'.join([name, *labels])
         python(HERE / f'test_{name}.py', '--qemu', qemu, '--output', output, *args)
 
-    for name in ['accessctrl_table', 'scr_storage', 'sio_peri_nonsec']:
+    for name in ['accessctrl_table', 'gpioc_output', 'scr_storage', 'sio_peri_nonsec']:
         driver(name, '--rom', a4)
     for name in ['fetch_containment', 'fifo_wake']:
         driver(name, '--rom', a2)

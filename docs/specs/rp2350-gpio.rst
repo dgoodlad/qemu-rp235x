@@ -15,8 +15,9 @@ zero. Non-secure code sees and changes only the pins its mask allows.
 ``PERI_NONSEC`` is stored per core and resets with SIO. The blocks it delegates,
 the interpolators and TMDS, are absent.
 
-The GPIO coprocessor supports the input reads only. Its output instructions
-raise a NOCP fault.
+The GPIO coprocessor has every instruction in the datasheet's Tables 109 to
+113. The reserved ones raise a NOCP fault. The model ignores a write to a pin
+above 63 or to a register index above 1, which the datasheet leaves open.
 
 Pin functions
 -------------

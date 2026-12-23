@@ -13,4 +13,16 @@ MemTxResult rp2350_sio_gpio_read(DeviceState *dev, hwaddr offset,
                                uint64_t *data, uint32_t mask);
 MemTxResult rp2350_sio_gpio_write(DeviceState *dev, hwaddr offset,
                                 uint32_t data, uint32_t mask);
+
+/* In the order of the registers: OUT, OUT_SET, OUT_CLR, OUT_XOR. */
+typedef enum RP2350SIOWrite {
+    RP2350_SIO_PUT,
+    RP2350_SIO_SET,
+    RP2350_SIO_CLR,
+    RP2350_SIO_XOR,
+} RP2350SIOWrite;
+
+/* Write all 64 bits of OUT or OE at once, as the GPIO coprocessor can. */
+void rp2350_sio_gpio_update(DeviceState *dev, bool oe, RP2350SIOWrite op,
+                            uint64_t data, uint64_t mask);
 #endif

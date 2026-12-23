@@ -13,7 +13,7 @@ typedef struct Result {
 
 extern uint32_t gpioc_lo(void), gpioc_hi(void), gpioc_flags(void);
 extern uint64_t gpioc_pair(void), gpioc_ns_sample(void);
-extern void gpioc_bad_op(void), gpioc_bad_form(void), gpioc_output(void);
+extern void gpioc_bad_op(void), gpioc_bad_form(void), gpioc_reserved(void);
 extern void gpioc_write(void), gpioc_cdp(void), gpioc_bad_pair(void);
 extern void gpioc_sp(void), gpioc_pair_sp0(void), gpioc_pair_sp1(void);
 extern void gpioc_ns_probe(void), ns_gpioc_probe(void);
@@ -112,7 +112,7 @@ void main(void)
     r->value[6] = gpioc_flags();
     DENIED(gpioc_bad_op);
     DENIED(gpioc_bad_form);
-    DENIED(gpioc_output);
+    DENIED(gpioc_reserved);
     DENIED(gpioc_write);
     DENIED(gpioc_cdp);
     DENIED(gpioc_bad_pair);
