@@ -70,6 +70,7 @@ struct RP2350I2C {
     bool reset_asserted; /* External source level, not resettable device state. */
     bool drive_state[2], wire_ack;
     WireAddress wire_address;
+    uint16_t wire_tar; /* IC_TAR may change before the address is out. */
     bool wire_bus_busy;
     int64_t wire_start_after;
     uint8_t wire_byte, wire_bit;
@@ -565,6 +566,7 @@ static void rp2350_i2c_wire_schedule(RP2350I2C *s)
                       WIRE_ADDR_NONE;
     s->reading = reading;
     if (s->wire_address) {
+        s->wire_tar = s->tar;
         s->first_rx = reading;
         s->wire_byte = ten_bit ? 0xf0 | ((s->tar >> 7) & 6) :
                        (s->tar << 1) | reading;
@@ -645,11 +647,11 @@ static void rp2350_i2c_wire_tick(RP2350I2C *s)
             s->wire_bit = 0;
             if (s->wire_address == WIRE_ADDR_10_FIRST) {
                 s->wire_address = WIRE_ADDR_10_SECOND;
-                s->wire_byte = s->tar & 0xff;
+                s->wire_byte = s->wire_tar & 0xff;
                 rp2350_i2c_wire_bit(s);
             } else if (s->wire_address == WIRE_ADDR_10_SECOND && s->reading) {
                 s->wire_address = WIRE_ADDR_10_READ;
-                s->wire_byte = 0xf1 | ((s->tar >> 7) & 6);
+                s->wire_byte = 0xf1 | ((s->wire_tar >> 7) & 6);
                 s->wire_phase = WIRE_RESTART_LOW;
                 rp2350_i2c_drive(s, 1, false);
                 rp2350_i2c_wire_delay(s, false);
@@ -905,19 +907,23 @@ static void rp2350_i2c_write(void *opaque, hwaddr addr, uint64_t value,
                 addr < 0x3000 ? old | value : old & ~value;
         addr &= 0xfff;
     }
+    /*
+     * Configuration is writable while IC_ENABLE[0] is 0, even if the last
+     * transfer still has to finish: software need not wait for its STOP.
+     */
     switch (addr) {
     case 0x00:
-        if (!s->enabled) {
+        if (!(s->enable & 1)) {
             s->con = value & 0x3ff;
         }
         break;
     case 0x04:
-        if (!s->enabled) {
+        if (!(s->enable & 1)) {
             s->tar = value & 0x1fff;
         }
         break;
     case 0x08:
-        if (!s->enabled) {
+        if (!(s->enable & 1)) {
             s->sar = value & 0x3ff;
         }
         break;
@@ -933,7 +939,7 @@ static void rp2350_i2c_write(void *opaque, hwaddr addr, uint64_t value,
         }
         break;
     case 0x14: case 0x18: case 0x1c: case 0x20:
-        if (!s->enabled) {
+        if (!(s->enable & 1)) {
             s->scl_count[(addr - 0x14) / 4] = value & 0xffff;
         }
         break;
@@ -967,6 +973,10 @@ static void rp2350_i2c_write(void *opaque, hwaddr addr, uint64_t value,
              */
             s->slave_rx_disable_pending = true;
             s->slave_disable_status = s->slave_phase == SLAVE_ADDRESS ? 2 : 6;
+        }
+        /* If the last transfer kept the controller busy, flush it only now. */
+        if ((value & 1) && !(s->enable & 1)) {
+            s->tx_count = s->rx_count = 0;
         }
         /* Software cannot clear an abort while the current command finishes. */
         s->enable = (value & 5) | (s->enable & 2);

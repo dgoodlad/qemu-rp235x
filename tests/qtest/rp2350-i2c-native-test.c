@@ -135,6 +135,69 @@ static void test_board_init(void)
     qtest_quit(s);
 }
 
+/*
+ * Software may disable the controller and choose the next target as soon as
+ * it sees the abort, while the STOP is still on the bus. IC_ENABLE[0] guards
+ * the configuration registers, not IC_ENABLE_STATUS.
+ */
+static void test_retarget_during_stop(gconstpointer options)
+{
+    QTestState *s = qtest_initf("-machine rp2350%s", (const char *)options);
+    unsigned steps = 0;
+
+    setup(s);
+    select_target(s, 0x55); /* No such part. */
+    qtest_writel(s, I2C0 + 0x10, 0x300);
+    while (!(qtest_readl(s, I2C0 + 0x34) & 0x40)) {
+        g_assert_cmpuint(steps++, <, 100000);
+        qtest_clock_step(s, 100);
+    }
+    g_assert_cmphex(qtest_readl(s, I2C0 + 0x80) & 1, ==, 1);
+
+    /* Not while enabled. */
+    qtest_writel(s, I2C0 + 0x04, 0x6b);
+    qtest_writel(s, I2C0 + 0x1c, 40);
+    qtest_writel(s, I2C0 + 0x00, 0x63);
+    qtest_writel(s, I2C0 + 0x08, 0x17);
+    g_assert_cmphex(qtest_readl(s, I2C0 + 0x04), ==, 0x55);
+    g_assert_cmphex(qtest_readl(s, I2C0 + 0x1c), ==, 30);
+    g_assert_cmphex(qtest_readl(s, I2C0 + 0x00), ==, 0x65);
+    g_assert_cmphex(qtest_readl(s, I2C0 + 0x08), ==, 0x55);
+
+    qtest_readl(s, I2C0 + 0x54);
+    qtest_writel(s, I2C0 + 0x6c, 0);
+    if (!*(const char *)options) {
+        g_assert_cmphex(qtest_readl(s, I2C0 + 0x9c) & 1, ==, 1);
+    }
+    qtest_writel(s, I2C0 + 0x04, 0x6b);
+    qtest_writel(s, I2C0 + 0x1c, 40);
+    qtest_writel(s, I2C0 + 0x00, 0x63);
+    qtest_writel(s, I2C0 + 0x08, 0x17);
+    qtest_writel(s, I2C0 + 0x6c, 1);
+    g_assert_cmphex(qtest_readl(s, I2C0 + 0x04), ==, 0x6b);
+    g_assert_cmphex(qtest_readl(s, I2C0 + 0x1c), ==, 40);
+    g_assert_cmphex(qtest_readl(s, I2C0 + 0x00), ==, 0x63);
+    g_assert_cmphex(qtest_readl(s, I2C0 + 0x08), ==, 0x17);
+    g_assert_cmphex(read_reg(s, 0), ==, 0x05); /* QMI8658C WHO_AM_I. */
+
+    /*
+     * Disabling drops a command that is still queued for the old target.
+     * Quick mode has already sent it.
+     */
+    if (!*(const char *)options) {
+        qtest_writel(s, I2C0 + 0x10, 0x200);
+        qtest_writel(s, I2C0 + 0x10, 0x2aa);
+        qtest_writel(s, I2C0 + 0x6c, 1); /* Already enabled: no flush. */
+        g_assert_cmpuint(qtest_readl(s, I2C0 + 0x74), ==, 1);
+        qtest_writel(s, I2C0 + 0x6c, 0);
+        qtest_writel(s, I2C0 + 0x6c, 1);
+        g_assert_cmpuint(qtest_readl(s, I2C0 + 0x74), ==, 0);
+        complete(s);
+        g_assert_cmphex(read_reg(s, 0), ==, 0x05);
+    }
+    qtest_quit(s);
+}
+
 static void test_legacy_input_fixture(void)
 {
     const uint32_t pins = 3u << 12;
@@ -858,6 +921,10 @@ int main(int argc, char **argv)
     g_test_init(&argc, &argv, NULL);
     qtest_add_func("/rp2350/i2c-native/atomic", test_atomic);
     qtest_add_func("/rp2350/i2c-native/board-init", test_board_init);
+    qtest_add_data_func("/rp2350/i2c-native/retarget-during-stop", "",
+                        test_retarget_during_stop);
+    qtest_add_data_func("/rp2350/i2c-native/retarget-during-stop-quick",
+                        ",quick-mode=on", test_retarget_during_stop);
     qtest_add_func("/rp2350/i2c-native/legacy-input-fixture",
                    test_legacy_input_fixture);
     qtest_add_func("/rp2350/i2c-native/qspi-input-fixture",
