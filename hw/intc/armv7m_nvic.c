@@ -1884,6 +1884,15 @@ static void nvic_writel(NVICState *s, uint32_t offset, uint32_t value,
         tlb_flush(CPU(cpu));
         break;
     case 0xd98: /* MPU_RNR */
+        if (arm_feature(&cpu->env, ARM_FEATURE_V8) &&
+            cpu->pmsav7_dregion && value >= cpu->pmsav7_dregion) {
+            /*
+             * Out-of-range selection is architecturally UNPREDICTABLE.
+             * Choose the Cortex-M33 behavior (TRM 100230, C.10): mask
+             * by region count minus one, including non-power-of-two counts.
+             */
+            value &= cpu->pmsav7_dregion - 1;
+        }
         if (value >= cpu->pmsav7_dregion) {
             qemu_log_mask(LOG_GUEST_ERROR, "MPU region out of range %"
                           PRIu32 "/%" PRIu32 "\n",
@@ -1963,6 +1972,10 @@ static void nvic_writel(NVICState *s, uint32_t offset, uint32_t value,
             }
             if (region >= cpu->pmsav7_dregion) {
                 return;
+            }
+            if (!arm_feature(&cpu->env, ARM_FEATURE_V8_1M)) {
+                /* PXN was introduced in v8.1-M; bit 4 is otherwise RES0. */
+                value &= ~0x10;
             }
             cpu->env.pmsav8.rlar[attrs.secure][region] = value;
             tlb_flush(CPU(cpu));
