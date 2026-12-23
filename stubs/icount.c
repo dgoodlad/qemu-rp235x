@@ -30,3 +30,11 @@ void icount_notify_exit(void)
 {
     abort();
 }
+int64_t icount_get_bias(void)
+{
+    abort();
+}
+bool icount_sleep_enabled(void)
+{
+    abort();
+}

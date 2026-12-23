@@ -311,6 +311,43 @@ int64_t qemu_clock_deadline_ns_all(QEMUClockType type, int attr_mask)
     return deadline;
 }
 
+int64_t qemu_clock_earliest_expire(QEMUClockType type, const QEMUTimer *except)
+{
+    int64_t earliest = -1;
+    QEMUTimerList *timer_list;
+    QEMUTimer *ts;
+    QEMUClock *clock = qemu_clock_ptr(type);
+
+    QLIST_FOREACH(timer_list, &clock->timerlists, list) {
+        qemu_mutex_lock(&timer_list->active_timers_lock);
+        ts = timer_list->active_timers;
+        if (ts && ts == except) {
+            ts = ts->next;
+        }
+        if (ts && (earliest < 0 || ts->expire_time < earliest)) {
+            earliest = ts->expire_time;
+        }
+        qemu_mutex_unlock(&timer_list->active_timers_lock);
+    }
+    return earliest;
+}
+
+static QEMUTimerObserver *virtual_observer;
+__thread unsigned qemu_dispatch_origin;
+
+void qemu_timer_set_virtual_observer(QEMUTimerObserver *observer)
+{
+    virtual_observer = observer;
+}
+
+static inline void timer_observe(QEMUTimer *ts, bool fire)
+{
+    if (unlikely(virtual_observer) &&
+        ts->timer_list->clock->type == QEMU_CLOCK_VIRTUAL) {
+        virtual_observer(ts, fire);
+    }
+}
+
 void timerlist_notify(QEMUTimerList *timer_list)
 {
     if (timer_list->notify_cb) {
@@ -485,10 +522,12 @@ void timer_mod_ns(QEMUTimer *ts, int64_t expire_time)
     QEMUTimerList *timer_list = ts->timer_list;
     bool rearm;
 
+    timer_observe(ts, false);
     qemu_mutex_lock(&timer_list->active_timers_lock);
     timer_del_locked(timer_list, ts);
     rearm = timer_mod_ns_locked(timer_list, ts, expire_time);
     qemu_mutex_unlock(&timer_list->active_timers_lock);
+    timer_observe(ts, false);
 
     if (rearm) {
         timerlist_rearm(timer_list);
@@ -503,6 +542,7 @@ void timer_mod_anticipate_ns(QEMUTimer *ts, int64_t expire_time)
     QEMUTimerList *timer_list = ts->timer_list;
     bool rearm = false;
 
+    timer_observe(ts, false);
     WITH_QEMU_LOCK_GUARD(&timer_list->active_timers_lock) {
         if (ts->expire_time == -1 || ts->expire_time > expire_time) {
             if (ts->expire_time != -1) {
@@ -513,6 +553,7 @@ void timer_mod_anticipate_ns(QEMUTimer *ts, int64_t expire_time)
             rearm = false;
         }
     }
+    timer_observe(ts, false);
     if (rearm) {
         timerlist_rearm(timer_list);
     }
@@ -545,6 +586,7 @@ bool timerlist_run_timers(QEMUTimerList *timer_list)
     bool progress = false;
     QEMUTimerCB *cb;
     void *opaque;
+    unsigned origin = qemu_dispatch_origin;
 
     if (!qatomic_read(&timer_list->active_timers)) {
         return false;
@@ -613,7 +655,12 @@ bool timerlist_run_timers(QEMUTimerList *timer_list)
 
         /* run the callback (the timer list can be modified) */
         qemu_mutex_unlock(&timer_list->active_timers_lock);
+        timer_observe(ts, true);
+        qemu_dispatch_origin = origin |
+            (timer_list->clock->type == QEMU_CLOCK_VIRTUAL ?
+             QEMU_ORIGIN_VTIMER : QEMU_ORIGIN_HTIMER);
         cb(opaque);
+        qemu_dispatch_origin = origin;
         qemu_mutex_lock(&timer_list->active_timers_lock);
 
         progress = true;

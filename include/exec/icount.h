@@ -92,4 +92,9 @@ void icount_account_warp_timer(void);
 bool icount_idle_warp(void);
 void icount_notify_exit(void);
 
+/* Total warp added to QEMU_CLOCK_VIRTUAL so far, in ns. */
+int64_t icount_get_bias(void);
+/* Whether -icount sleep=on lets the virtual clock follow host time. */
+bool icount_sleep_enabled(void);
+
 #endif /* EXEC_ICOUNT_H */

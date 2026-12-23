@@ -2606,6 +2606,16 @@ bool memory_region_access_valid(MemoryRegion *mr, hwaddr addr,
                                 unsigned size, bool is_write,
                                 MemTxAttrs attrs);
 
+/*
+ * Observer of every device access, for an opt-in device check. It is called
+ * by memory_region_dispatch_read() and memory_region_dispatch_write(), after
+ * alias resolution and before validation, the access trace and the handler.
+ * It may run its own device's deferred work; it must not access memory.
+ * NULL (the default) disables it.
+ */
+typedef void MemoryDispatchObserver(MemoryRegion *mr, bool is_write);
+void memory_set_dispatch_observer(MemoryDispatchObserver *observer);
+
 /**
  * memory_region_dispatch_read: perform a read directly to the specified
  * MemoryRegion.

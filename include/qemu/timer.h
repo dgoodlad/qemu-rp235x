@@ -197,6 +197,45 @@ bool qemu_clock_use_for_deadline(QEMUClockType type);
 int64_t qemu_clock_deadline_ns_all(QEMUClockType type, int attr_mask);
 
 /**
+ * qemu_clock_earliest_expire:
+ * @type: the clock type
+ * @except: a timer to ignore, or NULL
+ *
+ * Return the earliest absolute expiry time of any pending timer of every
+ * timer list attached to the clock, whatever its attributes and whether or
+ * not the clock is enabled, ignoring @except; -1 if there is none.
+ */
+int64_t qemu_clock_earliest_expire(QEMUClockType type, const QEMUTimer *except);
+
+/*
+ * Observer of QEMU_CLOCK_VIRTUAL timers, for an opt-in device check. It is
+ * called with @fire false twice by timer_mod_ns() and
+ * timer_mod_anticipate_ns(), before they take the timer-list lock and after
+ * they release it, whether or not the call changes the list, and with @fire
+ * true just before a callback runs, after the lock is released.
+ * It must return at once for its own device's timers. For any other timer it
+ * may run that device's own deferred work and re-arm the device's own timer
+ * (nested timer_mod_ns() on a different timer, before the outer call takes
+ * its list lock); it must not modify @ts or any other device's timer, and
+ * must not take locks the timer code holds. NULL (the default) disables it.
+ */
+typedef void QEMUTimerObserver(QEMUTimer *ts, bool fire);
+void qemu_timer_set_virtual_observer(QEMUTimerObserver *observer);
+
+/*
+ * What the current thread is dispatching, for an opt-in observer that must
+ * tell work scheduled on guest time from host-driven entries: bits are set
+ * while a QEMU_CLOCK_VIRTUAL timer callback, another clock's timer callback,
+ * or a bottom half runs, and restored afterwards.
+ */
+enum {
+    QEMU_ORIGIN_VTIMER = 1,
+    QEMU_ORIGIN_HTIMER = 2,
+    QEMU_ORIGIN_BH = 4,
+};
+extern __thread unsigned qemu_dispatch_origin;
+
+/**
  * qemu_clock_nofify:
  * @type: the clock type
  *

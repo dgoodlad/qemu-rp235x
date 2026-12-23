@@ -143,6 +143,23 @@ int64_t icount_get_raw(void)
     return icount;
 }
 
+int64_t icount_get_bias(void)
+{
+    int64_t bias;
+    unsigned start;
+
+    do {
+        start = seqlock_read_begin(&timers_state.vm_clock_seqlock);
+        bias = qatomic_read(&timers_state.qemu_icount_bias);
+    } while (seqlock_read_retry(&timers_state.vm_clock_seqlock, start));
+    return bias;
+}
+
+bool icount_sleep_enabled(void)
+{
+    return icount_sleep;
+}
+
 /* Return the virtual CPU time, based on the instruction counter.  */
 int64_t icount_get(void)
 {

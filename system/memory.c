@@ -1463,6 +1463,13 @@ static MemTxResult memory_region_dispatch_read1(MemoryRegion *mr,
     }
 }
 
+static MemoryDispatchObserver *dispatch_observer;
+
+void memory_set_dispatch_observer(MemoryDispatchObserver *observer)
+{
+    dispatch_observer = observer;
+}
+
 MemTxResult memory_region_dispatch_read(MemoryRegion *mr,
                                         hwaddr addr,
                                         uint64_t *pval,
@@ -1476,6 +1483,9 @@ MemTxResult memory_region_dispatch_read(MemoryRegion *mr,
         return memory_region_dispatch_read(mr->alias,
                                            mr->alias_offset + addr,
                                            pval, op, attrs);
+    }
+    if (unlikely(dispatch_observer)) {
+        dispatch_observer(mr, false);
     }
     if (!memory_region_access_valid(mr, addr, size, false, attrs)) {
         *pval = unassigned_mem_read(mr, addr, size);
@@ -1525,6 +1535,9 @@ MemTxResult memory_region_dispatch_write(MemoryRegion *mr,
         return memory_region_dispatch_write(mr->alias,
                                             mr->alias_offset + addr,
                                             data, op, attrs);
+    }
+    if (unlikely(dispatch_observer)) {
+        dispatch_observer(mr, true);
     }
     if (!memory_region_access_valid(mr, addr, size, true, attrs)) {
         unassigned_mem_write(mr, addr, data, size);

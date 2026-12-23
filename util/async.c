@@ -159,6 +159,7 @@ QEMUBH *aio_bh_new_full(AioContext *ctx, QEMUBHFunc *cb, void *opaque,
 void aio_bh_call(QEMUBH *bh)
 {
     bool last_engaged_in_io = false;
+    unsigned origin = qemu_dispatch_origin;
 
     /* Make a copy of the guard-pointer as cb may free the bh */
     MemReentrancyGuard *reentrancy_guard = bh->reentrancy_guard;
@@ -170,7 +171,9 @@ void aio_bh_call(QEMUBH *bh)
         reentrancy_guard->engaged_in_io = true;
     }
 
+    qemu_dispatch_origin |= QEMU_ORIGIN_BH;
     bh->cb(bh->opaque);
+    qemu_dispatch_origin = origin;
 
     if (reentrancy_guard) {
         reentrancy_guard->engaged_in_io = last_engaged_in_io;
