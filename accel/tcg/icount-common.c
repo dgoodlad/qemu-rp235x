@@ -304,8 +304,36 @@ void icount_start_warp_timer(void)
         return;
     }
 
+    /*
+     * Nor while a system reset or shutdown request waits for the main loop
+     * (a device timer such as a watchdog asked for it with every vCPU idle):
+     * the request is handled right after this main loop iteration, so the
+     * clock must not jump to an unrelated deadline first, and "no active
+     * timers" is not a guest that sleeps forever.
+     */
+    if (qemu_reset_requested_get() || qemu_shutdown_requested_get()) {
+        return;
+    }
+
     if (replay_mode != REPLAY_MODE_PLAY) {
         if (!all_cpu_threads_idle()) {
+            return;
+        }
+
+        /*
+         * Nor while a stop of the VM requested by a vCPU waits for the main
+         * loop: a debug stop (a breakpoint or a gdb single step) or a
+         * vm_stop() from a vCPU thread (a gdb semihosting syscall, via
+         * cpu_stop_current()) marks that vCPU stopped first, so with every
+         * other vCPU stopped or halted (or none) all of them look idle,
+         * although none of them sleeps. Warping here would move
+         * QEMU_CLOCK_VIRTUAL to the next deadline before the VM stops, and
+         * that timer would fire on the next continue without one
+         * instruction run in between. Like the other idle test this is
+         * live-only state: record writes no checkpoint for it, and replay
+         * keeps following its recorded checkpoints.
+         */
+        if (qemu_debug_requested_get() || qemu_vmstop_requested_get()) {
             return;
         }
 

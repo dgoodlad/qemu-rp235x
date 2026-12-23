@@ -285,6 +285,17 @@ bool qemu_vmstop_requested(RunState *r)
     return *r < RUN_STATE__MAX;
 }
 
+/* A vm_stop() from a vCPU thread (cpu_stop_current) waits for the main loop */
+bool qemu_vmstop_requested_get(void)
+{
+    bool pending;
+
+    qemu_mutex_lock(&vmstop_lock);
+    pending = vmstop_requested < RUN_STATE__MAX;
+    qemu_mutex_unlock(&vmstop_lock);
+    return pending;
+}
+
 void qemu_system_vmstop_request_prepare(void)
 {
     qemu_mutex_lock(&vmstop_lock);
@@ -438,6 +449,12 @@ bool qemu_force_shutdown_requested(void)
 ShutdownCause qemu_reset_requested_get(void)
 {
     return reset_requested;
+}
+
+/* A vCPU's debug stop (breakpoint, single step) waits for the main loop's vm_stop */
+bool qemu_debug_requested_get(void)
+{
+    return debug_requested;
 }
 
 static int qemu_shutdown_requested(void)
