@@ -1,0 +1,191 @@
+.. SPDX-License-Identifier: GPL-2.0-or-later
+
+Raspberry Pi RP2350 boards (``rp2350``, ``rp2350-touch-lcd-2``, ``rp2350-touch-lcd-3-5``)
+=========================================================================================
+
+These machines model the Arm side of the Raspberry Pi RP2350 microcontroller
+and the parts on two Waveshare touch-screen boards. They run the unmodified
+RP2350 boot ROM and flash images for the two Cortex-M33 cores.
+
+The model is experimental and covers only the parts listed below. Most of what
+it lacks gives the program a bus fault. Some of it is only ignored, and logged
+with ``-d unimp``.
+
+Machines
+--------
+
+``rp2350-touch-lcd-2``
+  Waveshare RP2350-Touch-LCD-2: QFN-60 package, CST816D touch controller and
+  QMI8658C motion sensor on GPIO12/13, OV5640 camera control on GPIO22/23.
+
+``rp2350-touch-lcd-3-5``
+  Waveshare RP2350-Touch-LCD-3.5: QFN-80 package, and one I2C bus on GPIO34/35
+  with an FT6336U touch controller, OV5640, QMI8658C and ES8311 audio codec.
+
+``rp2350``
+  The same machine with the board chosen by ``board=touch-lcd-2`` (default) or
+  ``board=touch-lcd-3-5``.
+
+There is no plain Pico 2 board yet.
+
+Supported devices
+-----------------
+
+* Two Cortex-M33 cores with FPU, MPU, SAU and the RP2350 IDAU
+* RCP coprocessor; the DCP and GPIO coprocessors only in part (see below)
+* Boot ROM, 520 KiB SRAM, boot RAM, XIP cache and QMI with a read-only flash
+* ACCESSCTRL, with permission checks on every CPU and DMA access
+* Clocks, PLLs, crystal and ring oscillators, resets, PSM, watchdog, ticks
+* DMA: 16 channels, chaining, rings, timers, per-channel security and its MPU
+* PIO: three blocks of four state machines
+* SPI0/1, I2C0/1, PWM, TIMER0, TRNG, SHA-256, SYSCFG, SYSINFO, OTP reads
+* SIO: GPIO, spinlocks and the inter-core FIFOs
+* GPIO bank 0 with pad controls, isolation and interrupts
+
+Board parts:
+
+* ST7789T3 panel, 240x320 (2-inch board), and ST7796S panel, 320x480
+  (3.5-inch board), added with ``-device``
+* CST816D and FT6336U touch controllers, with touches injected over QMP
+* OV5640 camera control registers, and an optional synthetic image source
+* QMI8658C and ES8311 register storage
+* AXP2101 power chip register storage, added with ``-device``
+
+Missing devices and limits
+--------------------------
+
+Ordinary Pico programs do not run yet:
+
+* UART0 answers at its address, but its GPIO function, its interrupt and
+  ``-serial`` are not connected. The Pico SDK selects that function in
+  ``stdio_init_all()``, which faults.
+* GPIO coprocessor writes are missing, so ``gpio_init()`` in the Pico SDK faults.
+* The DCP supports only the control instructions the SDK's startup code uses.
+  SDK double-precision arithmetic faults.
+* UART1, TIMER1, ADC, HSTX, USB (beyond its memory), the interpolators, TMDS
+  and the RISC-V cores are absent.
+* Flash is read-only. OTP holds synthetic contents, never a real device's.
+* The QMI8658C returns no samples, the ES8311 plays no sound and the AXP2101
+  controls no power.
+* Migration and snapshots are not supported.
+
+Timing is not cycle-accurate. Even the default profile, named ``accurate``,
+models only selected delays. Do not use it to measure how fast firmware runs
+on a chip.
+
+Booting
+-------
+
+The machines need single-threaded TCG, the 32 KiB boot ROM and a flash image
+padded to 4 MiB. Add ``-icount`` as well: the guest tests use it, and
+without it guest time follows the host's clock. The ROM is not included; Raspberry Pi
+publishes it at https://github.com/raspberrypi/pico-bootrom-rp2350/releases
+as ``bootrom-combined.bin``. Use release A4, or release A2 with
+``silicon-profile=a2``.
+
+.. code-block:: bash
+
+  $ qemu-system-arm -M rp2350-touch-lcd-2,qspi-inputs=2 \
+      -accel tcg,thread=single -icount shift=3,sleep=off \
+      -bios bootrom-combined.bin \
+      -global rp2350-otp.synthetic-fixture=on \
+      -drive if=none,id=flash,format=raw,readonly=on,file=flash.bin \
+      -device w25q32rv-jq-ro,bus=qmi0,drive=flash \
+      -device rp2350-panel-receiver,id=panel,pads=/machine/pads0 \
+      -display none -monitor stdio
+
+``qspi-inputs=2`` holds the flash chip-select high, as a board does when
+BOOTSEL is not pressed. ``synthetic-fixture=on`` gives the ROM an OTP with no
+keys and a made-up chip ID. ``-seed N`` makes the TRNG repeatable.
+
+The ROM needs a valid image in flash. Without one it tries USB boot, which the
+model lacks, and QEMU ends with ``Lockup``.
+
+To test secure boot, keep ``synthetic-fixture=on`` and add ``-global
+rp2350-otp.fixture-rows=FILE``. The file holds 0xf80 or 0x1000 little-endian
+32-bit words, one for each 24-bit OTP row. With that file, ``-global
+rp2350-otp.critical=V`` sets the value of the OTP's CRITICAL register. Never put a real device's
+keys in the file.
+
+``-kernel`` loads an ELF or raw image into SRAM and starts both cores there
+without running the ROM. The tests in ``tests/rp2350`` use it.
+
+Machine options
+---------------
+
+``silicon-profile=a4-control|a2``
+  Which chip stepping to model. ``a4-control`` is the default. ``a2`` changes
+  the chip ID, the reset source of the system clock, one POWMAN response, the
+  GPIO security erratum RP2350-E3 and one RCP reset rule. Use the boot ROM for
+  the same stepping.
+
+``package=qfn60|qfn80``
+  Overrides the board's package.
+
+``quick-mode=on``
+  Removes most serial, DMA and oscillator delays. Permission checks remain.
+
+``fast-mode=on``
+  With ``quick-mode=on``, also batches the PIO loop that feeds the 3.5-inch
+  panel. Pads and DMA then see that loop's pins only between batches.
+
+``qspi-inputs=V``
+  Levels of the six QSPI pins as GPIO inputs: bit 0 clock, bit 1 chip select,
+  bits 2 to 5 data.
+
+``digital-inputs=V``
+  Fixed levels for all GPIO inputs. It disconnects the board's parts, so it
+  suits CPU tests only. It excludes ``qspi-inputs``.
+
+``camera-dvp-source=off|pattern|raw``, ``camera-dvp-file=PATH``, ``camera-dvp-pclk-hz=N``
+  Synthetic camera images; see :doc:`/specs/rp2350-camera`.
+
+``xip-checked=on``
+  Runs every flash read through the modelled cache and QMI instead of a mapped
+  copy. Slow; see :doc:`/specs/rp2350-xip`.
+
+``idle-warp``, ``icount-wake``, ``pio-coalesce``, ``pio-skip-backoff``
+  Host-speed options for the default and quick profiles. They are exploratory;
+  see :doc:`/specs/rp2350-pio` and ``-M rp2350,help``.
+
+Panels
+------
+
+Each board has its own panel device:
+
+.. code-block:: bash
+
+  -device rp2350-panel-receiver,id=panel,pads=/machine/pads0       # 2-inch
+  -device rp2350-pio-panel-receiver,id=panel,pads=/machine/pads0   # 3.5-inch
+
+A panel decodes the pins the firmware drives. There is no window; read the
+pixels over QMP with ``qom-get`` on ``/machine/peripheral/panel``, property
+``gram-rgb565be``. See :doc:`/specs/rp2350-panel`.
+
+Touch
+-----
+
+Inject a touch over QMP. Coordinates are the controller's own, not rotated or
+scaled:
+
+.. code-block:: json
+
+  {"execute": "qom-set", "arguments": {
+    "path": "/machine/i2c-peers/touch", "property": "touch",
+    "value": "press:120:200"}}
+
+``move:X:Y`` and ``release:X:Y`` follow the same form. See
+:doc:`/specs/rp2350-i2c`.
+
+Power chip
+----------
+
+The 3.5-inch board carries an AXP2101. The machine leaves it out unless you add
+it, because its answer changes what firmware does at boot:
+
+.. code-block:: bash
+
+  -device axp2101,bus=/rp2350-i2c-peers/i2c,address=0x34
+
+Use that path only on the 3.5-inch board. The model stores registers and
+returns fixed readings: VBUS 5000 mV, VSYS 4800 mV, 22.0 C and no battery.

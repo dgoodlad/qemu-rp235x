@@ -98,6 +98,7 @@ Board-specific documentation
    arm/imx8mp-evk
    arm/orangepi
    arm/raspi
+   arm/rp2350
    arm/collie
    arm/sx1
    arm/stellaris

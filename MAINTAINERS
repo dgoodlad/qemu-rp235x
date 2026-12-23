@@ -1009,6 +1009,30 @@ F: docs/system/arm/raspi.rst
 F: tests/functional/arm/test_raspi2.py
 F: tests/functional/aarch64/test_raspi*.py
 
+Raspberry Pi RP2350
+M: David Goodlad <399+dgoodlad@users.noreply.github.com>
+S: Maintained
+F: .github/README.md
+F: .github/workflows/rp2350-*.yml
+F: docs/specs/rp2350-*.rst
+F: docs/system/arm/rp2350.rst
+F: hw/*/rp2350*
+F: hw/block/w25q32rv.c
+F: hw/display/st7789t3.c
+F: hw/i2c/axp2101.c
+F: hw/i2c/cst816d.c
+F: hw/i2c/es8311.c
+F: hw/i2c/ft6336u.c
+F: hw/i2c/qmi8658c.c
+F: include/hw/*/rp2350*
+F: include/hw/display/st7789t3.h
+F: include/hw/i2c/cst816d.h
+F: include/hw/i2c/ft6336u.h
+F: scripts/rp2350-package.sh
+F: tests/functional/rp2350*
+F: tests/qtest/rp2350*
+F: tests/rp2350/
+
 Real View
 M: Peter Maydell <peter.maydell@linaro.org>
 L: qemu-arm@nongnu.org

@@ -1,0 +1,79 @@
+.. SPDX-License-Identifier: GPL-2.0-or-later
+
+RP2350 GPIO: SIO, pin functions, pads and interrupts
+====================================================
+
+This page covers SIO GPIO (RP2350 datasheet section 3.1), the bank 0 function
+select and pad controls (sections 9.5 to 9.11) and GPIO security (10.6.1).
+
+SIO
+---
+
+OUT and OE are shared by both cores. SET, CLR and XOR are atomic and read as
+zero. Non-secure code sees and changes only the pins its mask allows.
+
+``PERI_NONSEC`` is stored per core and resets with SIO. The blocks it delegates,
+the interpolators and TMDS, are absent.
+
+The GPIO coprocessor supports the input reads only. Its output instructions
+raise a NOCP fault.
+
+Pin functions
+-------------
+
+Bank 0 supports SPI (function 1), I2C (3), PWM (4), SIO (5), PIO0 to PIO2
+(6 to 8) and NULL (31). Selecting another function, UART included, raises a
+bus error. OUTOVER, OEOVER, INOVER and IRQOVER apply as documented.
+
+Pads
+----
+
+* OD turns the driver off. ISO holds the last output, output enable, input
+  enable and pulls. Bank 0 inputs reset to disabled.
+* In bank 0, drive strength, Schmitt trigger and slew rate are stored and have
+  no effect. Changing them on the QSPI pads raises a bus error, and so does
+  changing VOLTAGE_SELECT.
+* Setting both pulls on a pin that has no input level raises a bus error.
+* A pin nobody drives has no level. SIO input reads raise a bus error until a
+  board part, or a machine option, supplies a level in that half of the bank.
+* There is no loopback from output to input, no contention and no voltage.
+
+Interrupts
+----------
+
+Each pin has level-low, level-high, falling and rising events. IRQ 21 is Secure
+and IRQ 22 is Non-secure on each core. The dormant-wake outputs exist, but no
+oscillator wakes from them. The QSPI bank has no interrupts.
+
+At reset release the current level becomes the starting point; it is not an
+edge.
+
+Watching pins from the host
+---------------------------
+
+``/machine/pads0`` publishes every pad change. In C, connect to its
+``digital-state[48]`` outputs and call ``rp2350_pad_snapshot()`` from
+``include/hw/misc/rp2350-pads.h`` inside the callback. Over QMP, stop the VM
+and read ``pin-stateN``, ``pin-generationN`` and ``pin-timeN``.
+
+====== ===========================================================
+Bits   Meaning
+====== ===========================================================
+0, 1   Pad output value, and whether the pad drives it
+2, 3   External input value, and whether there is one
+4, 5   Input after input-enable, and the effective input-enable
+6, 7   ISO and OD
+8, 9   Selected peripheral's output and output enable
+10, 11 The same after OUTOVER and OEOVER
+16-20  FUNCSEL
+21-26  OUTOVER, OEOVER and INOVER, two bits each
+27, 28 Input after INOVER, and whether it is valid
+====== ===========================================================
+
+Rules for observers:
+
+* The generation counter counts publications across the bank and never resets.
+* A callback must not change GPIO state. Copy the record and defer the work.
+* Connecting does not replay current levels. Read all pins once after wiring.
+* PWM edges are computed lazily. An observer that needs every edge must raise
+  ``edge-demand[pin]`` while connected.

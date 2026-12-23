@@ -1,0 +1,92 @@
+.. SPDX-License-Identifier: GPL-2.0-or-later
+
+RP2350 I2C and the boards' I2C parts
+====================================
+
+Controllers
+-----------
+
+I2C0 is at ``0x40090000`` (IRQ 36) and I2C1 at ``0x40098000`` (IRQ 37). Transfers
+pass through the pins: the controller drives SDA and SCL through the function
+select and pads, and reads the levels back. A wrong pin function or a disabled
+input breaks the bus, as on a board.
+
+* Pins 4k and 4k+1 are SDA and SCL of I2C0. Pins 4k+2 and 4k+3 belong to I2C1.
+* The bus has ideal pull-ups. Rise times, clock stretching by a device, and a
+  second bus master are not modelled.
+* Changing the controller's clock during a transfer stops QEMU with an error.
+* DMA requests from I2C are not connected.
+* With ``quick-mode=on`` each bus phase takes no virtual time. Acknowledges,
+  FIFO limits, aborts and interrupts still happen in order.
+
+Board wiring
+------------
+
+============== ================= ================= ==================
+Board          Bus               Part              Address
+============== ================= ================= ==================
+touch-lcd-2    GPIO12/13 (I2C0)  CST816D touch     ``0x15``
+\              \                 QMI8658C          ``0x6b``
+\              GPIO22/23 (I2C1)  OV5640 camera     ``0x3c``
+touch-lcd-3-5  GPIO34/35 (I2C1)  FT6336U touch     ``0x38``
+\              \                 QMI8658C          ``0x6b``
+\              \                 OV5640 camera     ``0x3c``
+\              \                 ES8311 codec      ``0x18``
+\              \                 AXP2101, optional ``0x34``
+============== ================= ================= ==================
+
+The 3.5-inch board's real-time clock is absent, so its address does not answer.
+Resetting a controller does not reset the parts on its bus.
+
+================= ============= ================
+Signal            touch-lcd-2   touch-lcd-3-5
+================= ============= ================
+Touch interrupt   GPIO29        GPIO25
+Touch reset       GPIO20        GPIO24
+Camera power-down GPIO21        GPIO36
+Camera clock      GPIO11 (PWM)  GPIO11 (PWM)
+================= ============= ================
+
+Injecting touches
+-----------------
+
+Set the write-only string property ``touch`` at ``/machine/i2c-peers/touch`` to
+``press:X:Y``, ``move:X:Y`` or ``release:X:Y``. X and Y are decimal, 0 to 4095,
+in the controller's coordinates. Each command replaces the previous report.
+It fails while the controller is in reset or in the 100 ms after.
+
+Two read-only properties help a script deliver every report:
+
+* ``irq-asserted`` is true while the controller holds its interrupt line low.
+* ``report-reads`` counts how often firmware read a report.
+
+Wait until ``irq-asserted`` is false, note ``report-reads``, send one report,
+and wait for the count to rise.
+
+What the parts model
+--------------------
+
+CST816D
+  One finger and the gesture byte. Register 0xFA selects which events interrupt,
+  0xA7 returns ``0xb6`` and 0xFE is stored. The interrupt is a 1 ms low pulse.
+  Sleep and other registers are absent.
+
+FT6336U
+  One finger in registers 0x02 to 0x06, chip ID ``0x64`` at 0xA3, and the
+  interrupt mode at 0xA4: 0 holds the line low while touched, other values
+  pulse it for 1 ms. No gestures or second finger.
+
+QMI8658C
+  Identity, reset and control registers. No sensor samples and no FIFO.
+
+ES8311
+  Register storage and chip ID. No audio.
+
+AXP2101
+  Register storage with fixed synthetic readings. ``hw/i2c/axp2101.c`` lists
+  them. A real chip keeps its registers through an RP2350 reset; this model
+  restores them.
+
+Unsupported registers are not acknowledged. The vendors' documents leave gaps;
+``tests/qtest/rp2350-i2c-devices/derivation.md`` and
+``tests/qtest/rp2350-camera/derivation.md`` say where the behaviour is a choice.

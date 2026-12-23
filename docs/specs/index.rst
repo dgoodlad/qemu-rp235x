@@ -40,3 +40,16 @@ guest hardware that is specific to QEMU.
    riscv-aia
    aspeed-intc
    iommu-testdev
+   rp2350-accessctrl
+   rp2350-camera
+   rp2350-dma
+   rp2350-gpio
+   rp2350-i2c
+   rp2350-measurements
+   rp2350-panel
+   rp2350-pio
+   rp2350-pwm
+   rp2350-spi
+   rp2350-syscfg
+   rp2350-trng
+   rp2350-xip
