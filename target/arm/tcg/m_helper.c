@@ -2303,7 +2303,9 @@ void arm_v7m_cpu_do_interrupt(CPUState *cs)
                 break;
             case EXCP_DATA_ABORT:
                 /* This must be an NS access to S memory */
-                env->v7m.sfsr |= R_V7M_SFSR_AUVIOL_MASK;
+                env->v7m.sfsr |= R_V7M_SFSR_AUVIOL_MASK |
+                                 R_V7M_SFSR_SFARVALID_MASK;
+                env->v7m.sfar = env->exception.vaddress;
                 qemu_log_mask(CPU_LOG_INT,
                               "...really SecureFault with SFSR.AUVIOL\n");
                 break;
