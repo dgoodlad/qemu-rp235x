@@ -64,6 +64,49 @@ static unsigned read_reg(QTestState *s, unsigned reg)
     return qtest_readl(s, I2C0 + 0x10) & 0xff;
 }
 
+/* Datasheet 2.1.3: XOR, SET and CLR addresses, by read and write back. */
+static void test_atomic(void)
+{
+    QTestState *s = qtest_init("-machine rp2350-pico2");
+
+    qtest_writel(s, 0x40023000, 0x30); /* Release I2C0 and I2C1. */
+    for (unsigned i = 0; i < 2; i++) {
+        uint32_t base = I2C0 + 0x8000 * i, hcnt = base + 0x1c;
+
+        qtest_writel(s, hcnt, 0x1234);
+        qtest_writel(s, hcnt + 0x1000, 0x00ff);
+        g_assert_cmphex(qtest_readl(s, hcnt), ==, 0x12cb);
+        qtest_writel(s, hcnt + 0x2000, 0x0124);
+        g_assert_cmphex(qtest_readl(s, hcnt), ==, 0x13ef);
+        qtest_writel(s, hcnt + 0x3000, 0x1003);
+        for (unsigned alias = 0; alias <= 0x3000; alias += 0x1000) {
+            g_assert_cmphex(qtest_readl(s, hcnt + alias), ==, 0x03ec);
+        }
+        /* The other controller is untouched. */
+        g_assert_cmphex(qtest_readl(s, (hcnt ^ 0x8000)), ==, i ? 0x03ec : 6);
+
+        /* Reading DATA_CMD with an empty FIFO is an underflow. */
+        qtest_writel(s, base + 0x6c + 0x2000, 1);
+        g_assert_cmphex(qtest_readl(s, base + 0x9c), ==, 1);
+        g_assert_cmphex(qtest_readl(s, base + 0x34) & 1, ==, 0);
+        g_assert_cmphex(qtest_readl(s, base + 0x70) & 0x20, ==, 0);
+        qtest_writel(s, base + 0x10 + 0x1000, 0);
+        g_assert_cmphex(qtest_readl(s, base + 0x34) & 1, ==, 1);
+        /* The write that follows starts a transfer. */
+        g_assert_cmphex(qtest_readl(s, base + 0x70) & 0x20, ==, 0x20);
+        /* A read of a clear register works at any of its addresses. */
+        qtest_readl(s, base + 0x44 + 0x3000);
+        g_assert_cmphex(qtest_readl(s, base + 0x34) & 1, ==, 0);
+    }
+
+    /* A controller held in reset ignores them. */
+    qtest_writel(s, 0x40022000, 0x10);
+    qtest_writel(s, I2C0 + 0x1c + 0x2000, 0xf000);
+    qtest_writel(s, 0x40023000, 0x10);
+    g_assert_cmphex(qtest_readl(s, I2C0 + 0x1c), ==, 6);
+    qtest_quit(s);
+}
+
 static void test_board_init(void)
 {
     QTestState *s = qtest_init("-machine rp2350");
@@ -813,6 +856,7 @@ static void test_axp2101_is_optional(void)
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
+    qtest_add_func("/rp2350/i2c-native/atomic", test_atomic);
     qtest_add_func("/rp2350/i2c-native/board-init", test_board_init);
     qtest_add_func("/rp2350/i2c-native/legacy-input-fixture",
                    test_legacy_input_fixture);

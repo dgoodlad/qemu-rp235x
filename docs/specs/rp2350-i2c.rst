@@ -16,6 +16,7 @@ input breaks the bus, as on a board.
   second bus master are not modelled.
 * Changing the controller's clock during a transfer stops QEMU with an error.
 * DMA requests from I2C are not connected.
+* The SDA hold time and spike filter registers are not stored and have no effect.
 * With ``quick-mode=on`` each bus phase takes no virtual time. Acknowledges,
   FIFO limits, aborts and interrupts still happen in order.
 

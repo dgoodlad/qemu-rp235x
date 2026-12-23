@@ -800,6 +800,7 @@ static uint64_t rp2350_i2c_read(void *opaque, hwaddr addr, unsigned size)
     RP2350I2C *s = opaque;
     uint32_t value;
 
+    addr &= 0xfff; /* The atomic addresses read the same register. */
     /* Integration policy: held action reads must not mutate cold state. */
     if (device_is_in_reset(DEVICE(s)) &&
         (addr == 0x10 || (addr >= 0x40 && addr <= 0x68))) {
@@ -892,6 +893,17 @@ static void rp2350_i2c_write(void *opaque, hwaddr addr, uint64_t value,
     /* Held bus-access disposition is emulator policy, not a silicon claim. */
     if (device_is_in_reset(DEVICE(s))) {
         return;
+    }
+    /*
+     * Datasheet 2.1.3: a bus interposer turns a write to an XOR, SET or CLR
+     * address into a read and a write, so the read has its usual side effects.
+     */
+    if (addr >> 12) {
+        uint32_t old = rp2350_i2c_read(s, addr, size);
+
+        value = addr < 0x2000 ? old ^ value :
+                addr < 0x3000 ? old | value : old & ~value;
+        addr &= 0xfff;
     }
     switch (addr) {
     case 0x00:
@@ -1184,7 +1196,7 @@ static void rp2350_i2c_init(Object *obj)
     RP2350I2C *s = RP2350_I2C(obj);
 
     memory_region_init_io(&s->mmio, obj, &rp2350_i2c_ops, s,
-                          TYPE_RP2350_I2C, 0x1000);
+                          TYPE_RP2350_I2C, 0x4000);
     sysbus_init_mmio(SYS_BUS_DEVICE(obj), &s->mmio);
     sysbus_init_irq(SYS_BUS_DEVICE(obj), &s->irq);
     qdev_init_gpio_in_named(DEVICE(obj), rp2350_i2c_reset_in, "reset-in", 1);
