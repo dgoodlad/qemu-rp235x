@@ -3024,9 +3024,16 @@ static bool v8m_is_sau_exempt(CPUARMState *env,
         (address >= 0xe00ff000 && address <= 0xe00fffff);
 }
 
-void v8m_security_lookup(CPUARMState *env, uint32_t address,
-                         MMUAccessType access_type, ARMMMUIdx mmu_idx,
-                         bool is_secure, V8M_SAttributes *sattrs)
+/*
+ * Look up one address. An access-sensitive IDAU also reports the range
+ * around the address that it attributes uniformly; without one the range
+ * is the whole address space. sattrs->subpage reflects the SAU only.
+ */
+static void v8m_security_lookup_at(CPUARMState *env, uint32_t address,
+                                   MMUAccessType access_type,
+                                   ARMMMUIdx mmu_idx, bool is_secure,
+                                   V8M_SAttributes *sattrs,
+                                   uint32_t *idau_base, uint32_t *idau_limit)
 {
     /*
      * Look up the security attributes for this address. Compare the
@@ -3040,12 +3047,20 @@ void v8m_security_lookup(CPUARMState *env, uint32_t address,
     uint32_t addr_page_base = address & TARGET_PAGE_MASK;
     uint32_t addr_page_limit = addr_page_base + (TARGET_PAGE_SIZE - 1);
 
+    *idau_base = 0;
+    *idau_limit = UINT32_MAX;
     if (cpu->idau) {
         IDAUInterfaceClass *iic = IDAU_INTERFACE_GET_CLASS(cpu->idau);
         IDAUInterface *ii = IDAU_INTERFACE(cpu->idau);
 
-        iic->check(ii, address, &idau_region, &idau_exempt, &idau_ns,
-                   &idau_nsc);
+        if (iic->check_with_access) {
+            iic->check_with_access(ii, address, access_type == MMU_INST_FETCH,
+                                   &idau_region, &idau_exempt, &idau_ns,
+                                   &idau_nsc, idau_base, idau_limit);
+        } else {
+            iic->check(ii, address, &idau_region, &idau_exempt, &idau_ns,
+                       &idau_nsc);
+        }
     }
 
     if (access_type == MMU_INST_FETCH && extract32(address, 28, 4) == 0xf) {
@@ -3133,6 +3148,47 @@ void v8m_security_lookup(CPUARMState *env, uint32_t address,
     }
 }
 
+void v8m_security_lookup(CPUARMState *env, uint32_t address,
+                         MMUAccessType access_type, ARMMMUIdx mmu_idx,
+                         bool is_secure, V8M_SAttributes *sattrs)
+{
+    uint32_t page_base = address & TARGET_PAGE_MASK;
+    uint32_t page_limit = page_base + (TARGET_PAGE_SIZE - 1);
+    uint32_t base, limit, probe = page_base;
+
+    v8m_security_lookup_at(env, address, access_type, mmu_idx, is_secure,
+                           sattrs, &base, &limit);
+    /* A range that excludes its own address fails closed. */
+    if (base > address || limit < address) {
+        sattrs->subpage = true;
+    }
+    /*
+     * IDAU ranges that divide this page need a check on every access only
+     * when the final attribution differs between them. Any lookup that
+     * consulted the SAU has already flagged an SAU region dividing the
+     * page, so the result is uniform within each IDAU range. A write to the
+     * SAU registers flushes the TLB and ends direct block chaining, so the
+     * comparison is repeated before a changed SAU can be relied on.
+     */
+    while (!sattrs->subpage) {
+        uint32_t first = base, last = limit;
+
+        if (probe < base || probe > limit) {
+            V8M_SAttributes other = {};
+
+            v8m_security_lookup_at(env, probe, access_type, mmu_idx,
+                                   is_secure, &other, &first, &last);
+            sattrs->subpage = first > probe || last < probe ||
+                              other.subpage || other.ns != sattrs->ns ||
+                              other.nsc != sattrs->nsc;
+        }
+        if (last >= page_limit) {
+            break;
+        }
+        probe = last + 1;
+    }
+}
+
 static bool get_phys_addr_pmsav8(CPUARMState *env,
                                  S1Translate *ptw,
                                  uint32_t address,
@@ -3209,6 +3265,17 @@ static bool get_phys_addr_pmsav8(CPUARMState *env,
 
     ret = pmsav8_mpu_lookup(env, address, access_type, ptw->in_prot_check,
                             mmu_idx, secure, result, fi, NULL);
+    if (env_archcpu(env)->idau &&
+        IDAU_INTERFACE_GET_CLASS(env_archcpu(env)->idau)->check_with_access) {
+        /*
+         * A data fill must not authorize a fetch (or vice versa) when
+         * attribution differs. The two TLB entries can carry different
+         * security attributes even at the same address.
+         */
+        result->f.prot &= access_type == MMU_INST_FETCH ?
+                          PAGE_EXEC : PAGE_READ | PAGE_WRITE;
+        result->f.attrs.fetch = access_type == MMU_INST_FETCH;
+    }
     /*
      * For two-stage PMSA translations, s2prot holds the stage 2
      * permissions to be combined with stage 1 in get_phys_addr_twostage().

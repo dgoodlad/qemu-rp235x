@@ -53,6 +53,16 @@ struct IDAUInterfaceClass {
      */
     void (*check)(IDAUInterface *ii, uint32_t address, int *iregion,
                   bool *exempt, bool *ns, bool *nsc);
+
+    /*
+     * Optional instruction/data-sensitive check. TT uses the data path.
+     * base..limit is an inclusive range containing address over which all
+     * returned attributes remain constant for this access type.
+     */
+    void (*check_with_access)(IDAUInterface *ii, uint32_t address,
+                             bool is_fetch, int *iregion, bool *exempt,
+                             bool *ns, bool *nsc,
+                             uint32_t *base, uint32_t *limit);
 };
 
 #endif

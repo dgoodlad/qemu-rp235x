@@ -36,6 +36,8 @@ typedef struct MemTxAttrs {
     unsigned int space:2;
     /* Memory access is usermode (unprivileged) */
     unsigned int user:1;
+    /* Instruction fetch, for buses with distinct instruction/data wiring. */
+    unsigned int fetch:1;
     /*
      * Bus interconnect and peripherals can access anything (memories,
      * devices) by default. By setting the 'memory' bit, bus transaction
