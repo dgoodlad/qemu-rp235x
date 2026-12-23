@@ -175,6 +175,8 @@ struct RP2350MachineState {
     bool pio_skip_backoff;
     uint32_t pio_coalesce_cap, pio_coalesce_mutant;
     bool dma_request_fixture;
+    char *dvp_source, *dvp_file;
+    uint32_t dvp_pclk_hz;
     qemu_irq *gpio_input;
     DeviceState *powman, *watchdog;
     uint32_t watchdog_cause;
@@ -2497,6 +2499,14 @@ static void rp2350_fixture_init(MachineState *machine)
         error_report("digital-inputs and qspi-inputs are mutually exclusive");
         exit(EXIT_FAILURE);
     }
+    if (strcmp(s->dvp_source, "off") && s->digital_inputs != UINT64_MAX) {
+        error_report("camera-dvp-source excludes the digital-inputs bypass");
+        exit(EXIT_FAILURE);
+    }
+    if (!strcmp(s->dvp_source, "off") && *s->dvp_file) {
+        error_report("camera-dvp-file requires camera-dvp-source=raw");
+        exit(EXIT_FAILURE);
+    }
     s->gpio_input = qemu_allocate_irqs(rp2350_gpio_input, s, 64);
     s->sio_gpio = qdev_new(TYPE_RP2350_SIO_GPIO);
     object_property_add_child(OBJECT(s), "sio-gpio", OBJECT(s->sio_gpio));
@@ -2732,6 +2742,21 @@ static void rp2350_fixture_init(MachineState *machine)
         object_property_set_link(OBJECT(camera), "pads", OBJECT(s->bank0_pads),
                                  &error_fatal);
         sysbus_realize_and_unref(SYS_BUS_DEVICE(camera), &error_fatal);
+    }
+    if (strcmp(s->dvp_source, "off")) {
+        DeviceState *dvp = qdev_new("rp2350-dvp");
+        Object *sensor = object_resolve_path_component(OBJECT(camera), "sensor");
+
+        object_property_add_child(OBJECT(s), "camera-dvp", OBJECT(dvp));
+        object_property_set_link(OBJECT(dvp), "sensor", sensor, &error_fatal);
+        object_property_set_link(OBJECT(dvp), "pads", OBJECT(s->bank0_pads),
+                                 &error_fatal);
+        qdev_prop_set_string(dvp, "source", s->dvp_source);
+        if (*s->dvp_file) {
+            qdev_prop_set_string(dvp, "file", s->dvp_file);
+        }
+        qdev_prop_set_uint32(dvp, "pclk-hz", s->dvp_pclk_hz);
+        sysbus_realize_and_unref(SYS_BUS_DEVICE(dvp), &error_fatal);
     }
     memset(s->i2c_access, 0xfc, sizeof(s->i2c_access));
     rp2350_i2c_policy_changed(s);
@@ -3408,6 +3433,62 @@ static void rp2350_set_silicon_profile(Object *obj, const char *value,
     error_setg(errp, "silicon-profile must be a2 or a4-control");
 }
 
+static void rp2350_get_dvp(Object *obj, Visitor *v, const char *name,
+                            void *opaque, Error **errp)
+{
+    RP2350MachineState *s = RP2350_MACHINE(obj);
+
+    if (!strcmp(name, "camera-dvp-pclk-hz")) {
+        visit_type_uint32(v, name, &s->dvp_pclk_hz, errp);
+    } else {
+        char *value = !strcmp(name, "camera-dvp-source") ? s->dvp_source :
+                                                          s->dvp_file;
+        visit_type_str(v, name, &value, errp);
+    }
+}
+
+static void rp2350_set_dvp(Object *obj, Visitor *v, const char *name,
+                            void *opaque, Error **errp)
+{
+    RP2350MachineState *s = RP2350_MACHINE(obj);
+    g_autofree char *value = NULL;
+
+    if (s->gpio_input) {
+        error_setg(errp, "%s is startup-only", name);
+        return;
+    }
+    if (!strcmp(name, "camera-dvp-pclk-hz")) {
+        uint32_t hz;
+
+        if (visit_type_uint32(v, name, &hz, errp)) {
+            if (!hz || hz > 15000000) {
+                error_setg(errp, "synthetic DVP PCLK must be 1..15000000Hz");
+            } else {
+                s->dvp_pclk_hz = hz;
+            }
+        }
+    } else if (visit_type_str(v, name, &value, errp)) {
+        bool source = !strcmp(name, "camera-dvp-source");
+        char **field = source ? &s->dvp_source : &s->dvp_file;
+
+        if (source && strcmp(value, "off") && strcmp(value, "pattern") &&
+            strcmp(value, "raw")) {
+            error_setg(errp, "camera-dvp-source must be off, pattern or raw");
+            return;
+        }
+        g_free(*field);
+        *field = g_steal_pointer(&value);
+    }
+}
+
+static void rp2350_fixture_instance_finalize(Object *obj)
+{
+    RP2350MachineState *s = RP2350_MACHINE(obj);
+
+    g_free(s->dvp_source);
+    g_free(s->dvp_file);
+}
+
 #include "exec/replay-core.h"
 #include "system/runstate.h"
 
@@ -3513,6 +3594,9 @@ static void rp2350_fixture_instance_init(Object *obj)
         "actual time.");
     s->digital_inputs = UINT64_MAX;
     s->qspi_inputs = UINT64_MAX;
+    s->dvp_source = g_strdup("off");
+    s->dvp_file = g_strdup("");
+    s->dvp_pclk_hz = 15000000;
     s->pio_coalesce_cap = 256;
     s->core_reset[0] = (RP2350CoreReset) { .soc = s, .debugger = true };
     s->core_reset[1] = (RP2350CoreReset) { .soc = s, .watchdog = true };
@@ -3669,6 +3753,20 @@ static void rp2350_fixture_class_init(ObjectClass *oc, const void *data)
     object_class_property_set_description(oc, "qspi-inputs",
         "Explicit QSPI-only post-pad input fixture, bits0..5=SCLK/SS/SD0..3; "
         "keeps bank 0 on the pads; excludes digital-inputs");
+    object_class_property_add(oc, "camera-dvp-source", "string",
+                              rp2350_get_dvp, rp2350_set_dvp, NULL, NULL);
+    object_class_property_add(oc, "camera-dvp-file", "string",
+                              rp2350_get_dvp, rp2350_set_dvp, NULL, NULL);
+    object_class_property_add(oc, "camera-dvp-pclk-hz", "uint32",
+                              rp2350_get_dvp, rp2350_set_dvp, NULL, NULL);
+    object_class_property_set_description(oc, "camera-dvp-source",
+        "Opt-in synthetic external Y8 pins: off (default), pattern, raw; "
+        "not sensor ISP/PLL output; excludes digital-inputs");
+    object_class_property_set_description(oc, "camera-dvp-file",
+        "One raw row-major Y8 plane, repeated unchanged; only with raw source");
+    object_class_property_set_description(oc, "camera-dvp-pclk-hz",
+        "Synthetic pixel clock, 1 to 15000000 Hz, default 15000000; "
+        "not inferred from the sensor PLL or measured XCLK");
 }
 
 static const TypeInfo rp2350_fixture_type = {
@@ -3676,6 +3774,7 @@ static const TypeInfo rp2350_fixture_type = {
     .parent = TYPE_MACHINE,
     .instance_size = sizeof(RP2350MachineState),
     .instance_init = rp2350_fixture_instance_init,
+    .instance_finalize = rp2350_fixture_instance_finalize,
     .class_init = rp2350_fixture_class_init,
     .interfaces = (const InterfaceInfo[]) {
         { TYPE_IDAU_INTERFACE },
