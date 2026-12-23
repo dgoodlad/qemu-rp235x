@@ -116,7 +116,9 @@ class TopologicalSorter:
             ordered = set(item for item, dep in data.items() if not dep)
             if not ordered:
                 break
-            r.extend(ordered)
+            # Sort each group: set order depends on PYTHONHASHSEED, so the
+            # generated decoders would differ between builds.
+            r.extend(sorted(ordered))
             data = {item: (dep - ordered)
                     for item, dep in data.items()
                         if item not in ordered}
