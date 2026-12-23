@@ -1,6 +1,8 @@
 i2c_ss = ss.source_set()
 i2c_ss.add(when: 'CONFIG_I2C', if_true: files('core.c'))
 i2c_ss.add(when: 'CONFIG_RP2350_I2C', if_true: files('rp2350-i2c.c'))
+i2c_ss.add(when: 'CONFIG_CST816D', if_true: files('cst816d.c'))
+i2c_ss.add(when: 'CONFIG_FT6336U', if_true: files('ft6336u.c'))
 i2c_ss.add(when: 'CONFIG_SMBUS', if_true: files('smbus_slave.c', 'smbus_master.c'))
 i2c_ss.add(when: 'CONFIG_ACPI_SMBUS', if_true: files('pm_smbus.c'))
 i2c_ss.add(when: 'CONFIG_ACPI_ICH9', if_true: files('smbus_ich9.c'))

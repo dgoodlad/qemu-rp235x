@@ -53,3 +53,11 @@ config BCM2835_I2C
 config RP2350_I2C
     bool
     select BITBANG_I2C
+
+config CST816D
+    bool
+    select I2C
+
+config FT6336U
+    bool
+    select I2C
