@@ -167,6 +167,34 @@ uint32_t ssi_transfer(SSIBus *bus, uint32_t val)
     return r;
 }
 
+uint8_t ssi_transfer_cycle(SSIBus *bus, uint8_t data, uint8_t oe,
+                          uint8_t *device_oe)
+{
+    BusState *b = BUS(bus);
+    BusChild *kid;
+    uint8_t r = 0;
+
+    /* Validate all attachments before any peripheral consumes the clock. */
+    QTAILQ_FOREACH(kid, &b->children, sibling) {
+        SSIPeripheral *p = SSI_PERIPHERAL(kid->child);
+        assert(p->spc->transfer_cycle);
+    }
+    *device_oe = 0;
+    QTAILQ_FOREACH(kid, &b->children, sibling) {
+        SSIPeripheral *p = SSI_PERIPHERAL(kid->child);
+        SSIPeripheralClass *k = p->spc;
+        uint8_t driven = 0;
+
+        if (k->cs_polarity == SSI_CS_NONE ||
+            p->cs == (k->cs_polarity == SSI_CS_HIGH)) {
+            uint8_t levels = k->transfer_cycle(p, data & 15, oe & 15, &driven);
+            r |= levels & driven & 15;
+            *device_oe |= driven & 15;
+        }
+    }
+    return r;
+}
+
 const VMStateDescription vmstate_ssi_peripheral = {
     .name = "SSISlave",
     .version_id = 1,

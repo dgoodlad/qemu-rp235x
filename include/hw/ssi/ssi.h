@@ -56,6 +56,15 @@ struct SSIPeripheralClass {
      * See ssi_transfer().
      */
     uint32_t (*transfer_raw)(SSIPeripheral *dev, uint32_t val);
+
+    /*
+     * Optional physical-cycle interface, independent of the legacy word API.
+     * One call is one SCK cycle. Bits0..3 denote IO0..3; oe denotes driven
+     * controller pins. Return device-driven levels/mask in the same form.
+     * Called only while selected. No implicit serial/quad conversion.
+     */
+    uint8_t (*transfer_cycle)(SSIPeripheral *dev, uint8_t data, uint8_t oe,
+                             uint8_t *device_oe);
 };
 
 struct SSIPeripheral {
@@ -125,6 +134,22 @@ SSIBus *ssi_create_bus(DeviceState *parent, const char *name);
  * Return: word value received
  */
 uint32_t ssi_transfer(SSIBus *bus, uint32_t val);
+
+/**
+ * ssi_transfer_cycle: clock physical IO0..3 once, with explicit drive masks.
+ * @bus: SSI bus
+ * @data: controller output levels, low four bits
+ * @oe: controller output enable, low four bits
+ * @device_oe: returned union of selected peripherals' output enables
+ *
+ * All bus children must opt in through transfer_cycle. Controllers must check
+ * this before accepting work; the legacy transfer API is never a fallback.
+ * Unselected peripherals neither consume clocks nor drive inputs. Returned
+ * levels are OR-combined as in ssi_transfer; undriven inputs are zero, not
+ * resolved pull levels. Pin contention/electrical resolution is not modeled.
+ */
+uint8_t ssi_transfer_cycle(SSIBus *bus, uint8_t data, uint8_t oe,
+                          uint8_t *device_oe);
 
 DeviceState *ssi_get_cs(SSIBus *bus, uint8_t cs_index);
 
