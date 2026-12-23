@@ -174,5 +174,7 @@ system_ss.add(when: 'CONFIG_RP2350',
                              'rp2350-trng.c', 'rp2350-sha256.c',
                              'rp2350-sysinfo.c', 'rp2350-syscfg.c',
                              'rp2350-otp.c', 'rp2350-psm.c',
+                             'rp2350-pads.c', 'rp2350-sio-gpio.c',
                              'rp2350-ticks.c', 'rp2350-timer.c',
+                             'rp2350-pwm.c', 'rp2350-io.c',
                              'rp2350-usbram.c'))
