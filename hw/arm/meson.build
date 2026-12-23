@@ -110,5 +110,8 @@ arm_common_ss.add(files('boot.c'))
 arm_ss.add(when: 'CONFIG_RP2350', if_true: files('rp2350.c'))
 arm_ss.add(when: 'CONFIG_RP2350', if_true: files('rp2350-i2c-peers.c'))
 arm_ss.add(when: 'CONFIG_RP2350', if_true: files('rp2350-i2c-native-fixture.c'))
+arm_ss.add(when: 'CONFIG_RP2350',
+           if_true: files('rp2350-pio-fixture.c', 'rp2350-pio-dreq-fixture.c'))
+
 hw_arch += {'arm': arm_ss}
 hw_common_arch += {'arm': arm_common_ss}
