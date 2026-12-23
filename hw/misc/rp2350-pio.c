@@ -509,8 +509,9 @@ static void pio_reserved(RP2350PIO *s, RP2350PIOSM *sm, uint16_t ins,
     }
 }
 
+/* @forced: @ins came from SMx_INSTR, not from the state machine's program. */
 static bool pio_execute(RP2350PIO *s, RP2350PIOSM *sm, uint16_t ins,
-                        bool entering, uint32_t input,
+                        bool forced, bool entering, uint32_t input,
                         uint32_t *pins, uint32_t *oe, uint8_t *next_pc)
 {
     unsigned side_count = MIN(5, extract32(sm->pinctrl, 29, 3));
@@ -632,7 +633,14 @@ in_done:
             sm->exec_pending = true;
             break;
         }
-        pio_autopull(sm); /* A successful OUT can refill on the same edge. */
+        /*
+         * A successful OUT can refill on the same edge. Measured: a forced one
+         * does not. The state machine's own next cycle refills the OSR, even
+         * while its program stalls; a disabled machine leaves it empty.
+         */
+        if (!forced) {
+            pio_autopull(sm);
+        }
         complete = true;
         break;
     case 4: /* PUSH/PULL, or RP2350 indexed RX storage copies. */
@@ -841,8 +849,7 @@ mov_done:
     }
     if (!pio_is_scratch(s)) {
         trace_rp2350_pio_exec(s->block_index, sm - s->sm,
-                              !s->in_edge || sm->forced_active, entering,
-                              complete);
+                              forced, entering, complete);
     }
     return complete;
 }
@@ -857,8 +864,8 @@ static bool pio_force(RP2350PIO *s, RP2350PIOSM *sm, bool entering,
                       uint32_t input, uint32_t *pins, uint32_t *oe)
 {
     uint8_t next_pc = UINT8_MAX;
-    bool complete = pio_execute(s, sm, sm->forced_instruction, entering,
-                                input, pins, oe, &next_pc);
+    bool complete = pio_execute(s, sm, sm->forced_instruction, true,
+                                entering, input, pins, oe, &next_pc);
 
     if (next_pc != UINT8_MAX) {
         sm->pc = next_pc;
@@ -891,7 +898,8 @@ static void pio_sm_step(RP2350PIO *s, RP2350PIOSM *sm, uint32_t input,
     next_pc = sm->exec_active ? sm->pc :
               sm->pc == extract32(sm->execctrl, 12, 5) ?
               extract32(sm->execctrl, 7, 5) : (sm->pc + 1) & 31;
-    if (pio_execute(s, sm, sm->instruction, entering, input, pins, oe, &next_pc)) {
+    if (pio_execute(s, sm, sm->instruction, false, entering, input, pins, oe,
+                    &next_pc)) {
         sm->active = false;
         sm->delay = delay_bits ? extract32(sm->instruction, 8, delay_bits) : 0;
         if (sm->exec_pending) {

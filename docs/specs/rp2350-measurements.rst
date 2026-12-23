@@ -8,7 +8,7 @@ page lists what was read from real chips, and how the model uses it. Comments
 in the source that say "measured" refer to this page.
 
 The A2 results come from one chip on a Pico 2 board, at room temperature,
-through the debug port or a program in SRAM. One result comes from an A4 chip.
+through the debug port or a program in SRAM. Some results come from an A4 chip.
 They show what those chips did. They do not show how every chip behaves.
 
 Identity (A2)
@@ -113,3 +113,42 @@ chip.
 
 No A2 chip was measured. ``a2`` keeps an older assumption: a core's own reset
 clears that core's own salt. Watchdog resets are unmeasured on both steppings.
+
+PIO instructions written to SMx_INSTR (A4)
+------------------------------------------
+
+One A4 chip ran a program in SRAM at a 48 MHz system clock. State machine 0 of
+PIO0 stalled in ``irq wait 0 rel`` with one word in the OSR and three more in
+the TX FIFO. The processor then wrote ``out null, 32`` to SM0_INSTR until FSTAT
+showed an empty FIFO, as the Pico SDK's ``pio_sm_drain_tx_fifo()`` does:
+
+================================== ================== ======================
+Autopull, state machine            FSTAT after one    OSR after the loop
+================================== ================== ======================
+On, clock divider 1                empty at read 2    spent
+On, clock divider 46.875           empty at read 2-7  spent
+On, state machine disabled         never empty        spent
+Off, with ``pull noblock`` instead empty at read 1    holds the last word
+================================== ================== ======================
+
+The FSTAT column comes from a separate test with one word in the FIFO.
+
+The loop races the state machine's clock. If a state machine cycle falls
+between the last useful OUT and the FSTAT read, the last word stays in the OSR.
+At divider 46.875 the loop as written left no word in 8 starts at different
+points of that clock. With 4, 16 and 64 NOPs before the read it left one in 1, 2
+and 8 of 8.
+
+So a forced OUT that empties the OSR does not refill it. The state machine's
+own next cycle does, even while its program stalls. A forced OUT that finds the
+OSR empty takes a word from the FIFO and completes, even on a disabled state
+machine. The model follows this for both steppings; no A2 chip was measured.
+
+With a wait of several thousand cycles before each FSTAT read, the OSR held the
+last word if the machine was enabled.
+
+SM0_ADDR read 2 while the ``irq wait`` at address 1 stalled. The model reads 1.
+Other stalled instructions were not measured.
+
+A second run gave the same report. It used the same clock phases, so it adds no
+independent samples.

@@ -213,6 +213,114 @@ class Autopull(unittest.TestCase):
         # mov osr, null resets the count, so the FIFO word stays queued.
         self.assertEqual(self.drained(0xa0e3), {'tx': 1, 'osr': 0})
 
+    def test_out_refills_on_its_own_cycle(self):
+        # An OUT that empties the OSR pulls in the same cycle. The machine's
+        # cycles are at 10, 1010, 2010 ns: fill, first OUT, second OUT.
+        levels = []
+
+        def script(q):
+            q.load(0, 0, [0x6060])  # out null, 32
+            q.w(P0 + sm(0, CLKDIV), 100 << 16)
+            q.w(P0 + sm(0, EXECCTRL), 0)  # wrapped on itself
+            q.w(P0 + sm(0, SHIFTCTRL), 1 << 17)  # AUTOPULL, threshold 32
+            for word in range(4):
+                q.w(P0 + TXF0, word)
+            q.w(P0 + CTRL, 1)
+            for ns in (500, 1500, 2500):
+                q.at(ns)
+                levels.append(q.r(P0 + FLEVEL) & 15)
+        run(script)
+        self.assertEqual(levels, [3, 2, 1])
+
+
+class ForcedOut(unittest.TestCase):
+    """Measured on an A4 chip (docs/specs/rp2350-measurements.rst): a forced
+    OUT that empties the OSR leaves the refill to the state machine's own next
+    cycle, even while its program stalls. The datasheet does not say."""
+
+    OUT_NULL = 0x6060  # out null, 32
+
+    @staticmethod
+    def level(q):
+        return q.r(P0 + FLEVEL) & 15
+
+    def waiting(self, q, queued):
+        """Stop in irq wait with word 1 in the OSR and @queued words behind it.
+        The machine's cycles are 1000 ns apart, the first at 10 ns."""
+        q.load(0, 0, [0xc020])  # irq wait 0
+        q.w(P0 + sm(0, CLKDIV), 100 << 16)
+        q.w(P0 + sm(0, SHIFTCTRL), 16 << 25 | 1 << 17)  # AUTOPULL, threshold 16
+        q.w(P0 + CTRL, 1)
+        q.w(P0 + TXF0, 0x10001)
+        q.at(2500)
+        for n in range(queued):
+            q.w(P0 + TXF0, 0x10001 * (n + 2))
+        assert self.level(q) == queued, 'word 1 is not in the OSR'
+
+    @staticmethod
+    def osr(q):
+        """The OSR, or None if its data is spent. Autopull goes off first."""
+        q.w(P0 + sm(0, SHIFTCTRL), 16 << 25)
+        q.force(0, 0, 0x00e5)  # jmp !osre, 5
+        ready = q.r(P0 + sm(0, ADDR)) == 5
+        q.force(0, 0, 0xa0c7)  # mov isr, osr
+        q.force(0, 0, 0x8000)  # push noblock
+        value = q.r(P0 + RXF0)
+        return value if ready else None
+
+    def test_refill_waits_for_the_next_cycle(self):
+        result = []
+
+        def script(q):
+            self.waiting(q, 1)
+            q.force(0, 0, self.OUT_NULL)
+            result.append((self.level(q), q.r(P0 + FSTAT) >> 24 & 1))
+            q.at(2990)
+            result.append((self.level(q), q.r(P0 + FSTAT) >> 24 & 1))
+            q.at(3030)
+            result.append((self.level(q), q.r(P0 + FSTAT) >> 24 & 1))
+            result.append(self.osr(q))
+        run(script)
+        self.assertEqual(result, [(1, 0), (1, 0), (0, 1), 0x20002])
+
+    def test_a_disabled_machine_does_not_refill(self):
+        result = []
+
+        def script(q):
+            self.waiting(q, 3)
+            # Machine 1 loops, so that the block's clock keeps running.
+            q.load(0, 1, [0x0001])
+            q.force(0, 1, 0x0001)
+            q.w(P0 + CTRL, 2)
+            q.force(0, 0, self.OUT_NULL)
+            q.at(100000)
+            result.append(self.level(q))
+            q.force(0, 0, self.OUT_NULL)  # finds the OSR empty, so it pulls
+            q.at(200000)
+            result.append(self.level(q))
+            result.append(q.r(P0 + sm(0, EXECCTRL)) & EXEC_STALLED)
+            result.append(self.osr(q))
+        run(script)
+        self.assertEqual(result, [3, 2, 0, None])
+
+    def test_draining_the_fifo_empties_the_osr(self):
+        """The Pico SDK's pio_sm_drain_tx_fifo(): force OUTs until FSTAT shows
+        an empty FIFO. No word may be left for the program to read."""
+        result = []
+
+        def script(q):
+            self.waiting(q, 3)
+            count, now = 0, 2500
+            while not q.r(P0 + FSTAT) >> 24 & 1:
+                q.force(0, 0, self.OUT_NULL)
+                now += 20
+                q.at(now)
+                count += 1
+                assert count < 20
+            result.append(self.osr(q))
+        run(script)
+        self.assertEqual(result, [None])
+
 
 class StallFlags(unittest.TestCase):
     """FDEBUG (§11.7, p. 852): TXSTALL is set when a machine "has stalled on

@@ -28,7 +28,10 @@ Where the datasheet is silent
   runs after the stalled instruction finishes. The datasheet does not cover
   that case.
 * Autopull refills an empty OSR on every cycle except those of OUT and PULL
-  (section 11.5.4.2).
+  (section 11.5.4.2). An OUT written to SMx_INSTR leaves the refill to the state
+  machine's own next cycle. That was measured: see
+  :doc:`rp2350-measurements`. Any other instruction written to SMx_INSTR still
+  refills at once, which was not measured.
 * A reserved instruction encoding stalls the state machine. ``-d guest_errors``
   logs it once each time.
 * Input synchronisers take two cycles. Metastability is not modelled.
@@ -37,6 +40,12 @@ Where the datasheet is silent
 Limits
 ------
 
+* While ``irq wait`` stalls, SMx_ADDR shows that instruction. A measured A4 chip
+  showed the next one.
+* Code that forces instructions while a state machine runs can race its clock,
+  as the Pico SDK's ``pio_sm_drain_tx_fifo()`` does. The outcome then depends on
+  the ``-icount`` shift. With ``quick-mode=on`` the PIO also runs up to 256
+  cycles at once, and ``pio_i2c_bus_scan`` hangs.
 * All three blocks run from the system clock. Each may be gated, but not run at a
   different rate.
 * A state machine in an indexed RX FIFO mode raises no DMA requests, for its TX
