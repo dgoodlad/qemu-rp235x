@@ -167,6 +167,8 @@ system_ss.add(when: 'CONFIG_SBSA_REF', if_true: files('sbsa_ec.c'))
 # HPPA devices
 system_ss.add(when: 'CONFIG_LASI', if_true: files('lasi.c'))
 system_ss.add(when: 'CONFIG_RP2350',
-              if_true: files('rp2350-clocks.c', 'rp2350-rosc.c',
-                             'rp2350-xosc.c', 'rp2350-pll.c',
+              if_true: files('rp2350-powman.c', 'rp2350-watchdog.c',
+                             'rp2350-clocks.c', 'rp2350-resets.c',
+                             'rp2350-rosc.c', 'rp2350-xosc.c',
+                             'rp2350-pll.c', 'rp2350-psm.c',
                              'rp2350-ticks.c'))
