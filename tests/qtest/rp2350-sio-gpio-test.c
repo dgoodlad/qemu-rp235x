@@ -382,6 +382,219 @@ static void test_peri_nonsec(void)
     qtest_quit(s);
 }
 
+/*
+ * The Pico 2 has no parts, so a pin takes its level from whatever drives it
+ * from outside, else its own driver, else its pull. Datasheet 9.6 and 9.6.1.
+ */
+#define PAD_ISO     0x100
+#define PAD_OD      0x80
+#define PAD_IE      0x40
+#define PAD_PUE     0x08
+#define PAD_PDE     0x04
+#define PAD_KEEPER  (PAD_PUE | PAD_PDE)
+
+static QTestState *pico2_start(void)
+{
+    QTestState *s = qtest_init("-machine rp2350-pico2,qspi-inputs=2");
+
+    qtest_writel(s, 0x40023000, 0x240);
+    return s;
+}
+
+/* The two input registers, without the QSPI pins. */
+static uint64_t gpio_in(QTestState *s)
+{
+    return qtest_readl(s, SIO + 4) |
+           (uint64_t)(qtest_readl(s, SIO + 8) & 0xffff) << 32;
+}
+
+static bool readable(QTestState *s, uint32_t addr)
+{
+    g_autofree char *command = g_strdup_printf("xp /1wx 0x%x", addr);
+    g_autofree char *out = qtest_hmp(s, "%s", command);
+
+    return !strstr(out, "Cannot access memory");
+}
+
+static void test_undriven_pulls(void)
+{
+    static const struct {
+        uint16_t pad;
+        bool level;
+    } steps[] = {
+        { PAD_IE, 0 },                          /* Floating: reads low. */
+        { PAD_IE | PAD_PUE, 1 },
+        { PAD_PUE, 0 },                         /* Input disabled. */
+        { PAD_IE | PAD_PUE, 1 },
+        { PAD_IE | PAD_KEEPER, 1 },             /* Keeps the high level, */
+        { PAD_IE | PAD_PDE, 0 },
+        { PAD_IE | PAD_KEEPER, 0 },             /* then the low one. */
+        { PAD_IE | PAD_PUE, 1 },
+        { PAD_ISO | PAD_IE | PAD_PUE, 1 },
+        { PAD_ISO | PAD_PDE, 1 },               /* ISO holds pull and IE. */
+        { PAD_IE | PAD_PDE, 0 },
+    };
+    QTestState *s = pico2_start();
+
+    g_assert_cmphex(gpio_in(s), ==, 0);
+    for (unsigned pin = 0; pin < 48; pin++) {
+        uint32_t pad = PADS + 4 * pin + 4;
+
+        for (unsigned i = 0; i < G_N_ELEMENTS(steps); i++) {
+            qtest_writel(s, pad, steps[i].pad);
+            g_assert_cmphex(qtest_readl(s, pad), ==, steps[i].pad);
+            g_assert_cmphex(gpio_in(s), ==, (uint64_t)steps[i].level << pin);
+        }
+    }
+
+    /* Reset turns the pull-up back into the pull-down. */
+    qtest_writel(s, PADS + 4, PAD_IE | PAD_PUE);
+    g_assert_cmphex(gpio_in(s), ==, 1);
+    qtest_system_reset(s);
+    qtest_writel(s, 0x40023000, 0x240);
+    qtest_writel(s, PADS + 4, PAD_IE | PAD_KEEPER);
+    g_assert_cmphex(gpio_in(s), ==, 0);
+    qtest_quit(s);
+}
+
+static void test_undriven_driver(void)
+{
+    const unsigned pin = 22;
+    const uint32_t bit = 1u << pin, pad = PADS + 4 * pin + 4;
+    QTestState *s = pico2_start();
+
+    qtest_writel(s, IO + 8 * pin + 4, 5);
+    qtest_writel(s, SIO + 0x38, bit);
+    for (unsigned level = 0; level < 2; level++) {
+        uint32_t against = PAD_IE | (level ? PAD_PDE : PAD_PUE);
+        uint32_t driven = level ? bit : 0;
+
+        /* The driver beats a pull the other way, which returns without it. */
+        qtest_writel(s, pad, against);
+        qtest_writel(s, SIO + (level ? 0x18 : 0x20), bit);
+        g_assert_cmphex(gpio_in(s), ==, driven);
+        qtest_writel(s, pad, against | PAD_OD);
+        g_assert_cmphex(gpio_in(s), ==, bit - driven);
+        qtest_writel(s, pad, against);
+        g_assert_cmphex(gpio_in(s), ==, driven);
+        qtest_writel(s, SIO + 0x40, bit);
+        g_assert_cmphex(gpio_in(s), ==, bit - driven);
+
+        /* The bus keeper holds what was last driven. */
+        qtest_writel(s, SIO + 0x38, bit);
+        qtest_writel(s, pad, PAD_IE | PAD_KEEPER);
+        qtest_writel(s, SIO + 0x40, bit);
+        g_assert_cmphex(gpio_in(s), ==, driven);
+        qtest_writel(s, SIO + 0x38, bit);
+
+        /* ISO holds the driver, so the pin ignores a change of output. */
+        qtest_writel(s, pad, against | PAD_ISO);
+        qtest_writel(s, SIO + 0x28, bit);
+        g_assert_cmphex(gpio_in(s), ==, driven);
+        qtest_writel(s, pad, against);
+        g_assert_cmphex(gpio_in(s), ==, bit - driven);
+    }
+    qtest_quit(s);
+}
+
+static void test_undriven_external(void)
+{
+    const unsigned pin = 9;
+    const uint32_t bit = 1u << pin, pad = PADS + 4 * pin + 4;
+
+    for (unsigned level = 0; level < 2; level++) {
+        QTestState *s = pico2_start();
+        uint32_t against = PAD_IE | (level ? PAD_PDE : PAD_PUE);
+
+        qtest_writel(s, pad, against);
+        g_assert_cmphex(gpio_in(s), ==, level ? 0 : bit);
+        g_assert_cmphex(pin_state(s, pin) & 0xc, ==, level ? 0 : 4);
+        qtest_set_irq_in(s, "/machine/pads0", "input-fixture", pin, level);
+        g_assert_cmphex(gpio_in(s), ==, level ? bit : 0);
+        g_assert_cmphex(pin_state(s, pin) & 0xc, ==, level ? 0xc : 8);
+        qtest_writel(s, pad, against ^ PAD_KEEPER);
+        qtest_writel(s, pad, against);
+        g_assert_cmphex(gpio_in(s), ==, level ? bit : 0);
+        qtest_quit(s);
+    }
+}
+
+/* A change of pull is an edge like any other. */
+static void test_undriven_interrupt(void)
+{
+    const unsigned pin = 9, shift = 4 * (pin % 8);
+    const uint32_t raw = IO + 0x230 + 4 * (pin / 8);
+    const uint32_t pad = PADS + 4 * pin + 4;
+    QTestState *s = pico2_start();
+
+    qtest_irq_intercept_out_named(s, "/machine/io0", "irq");
+    qtest_writel(s, pad, PAD_IE | PAD_PDE);
+    qtest_writel(s, IO + 0x248 + 4 * (pin / 8), 4u << shift); /* Falling. */
+    g_assert_cmphex((qtest_readl(s, raw) >> shift) & 15, ==, 1);
+    qtest_writel(s, pad, PAD_IE | PAD_PUE);
+    g_assert_cmphex((qtest_readl(s, raw) >> shift) & 15, ==, 0xa);
+    g_assert_false(qtest_get_irq(s, 0));
+    qtest_writel(s, pad, PAD_IE | PAD_PDE);
+    g_assert_cmphex((qtest_readl(s, raw) >> shift) & 15, ==, 0xd);
+    g_assert_true(qtest_get_irq(s, 0));
+    qtest_quit(s);
+}
+
+/* I2C releases its lines and needs the pull-ups to bring them high. */
+static void test_undriven_i2c(void)
+{
+    const uint32_t i2c = 0x40090000;
+
+    for (unsigned pulls = 0; pulls < 2; pulls++) {
+        QTestState *s = pico2_start();
+
+        qtest_writel(s, 0x40023000, 0x10);
+        for (unsigned pin = 4; pin <= 5; pin++) {
+            qtest_writel(s, PADS + 4 * pin + 4,
+                         PAD_IE | (pulls ? PAD_PUE : PAD_PDE));
+            qtest_writel(s, IO + 8 * pin + 4, 3);
+        }
+        qtest_writel(s, i2c + 0x1c, 30);
+        qtest_writel(s, i2c + 0x20, 30);
+        qtest_writel(s, i2c + 0x04, 0x55);
+        qtest_writel(s, i2c + 0x6c, 1);
+        qtest_writel(s, i2c + 0x10, 0x3a5); /* Read, then stop. */
+        qtest_clock_step(s, 2000000);
+        /* Nothing answers: an address NACK, and the lines are high again. */
+        g_assert_cmphex(qtest_readl(s, i2c + 0x80) & 0x1fffff, ==, pulls);
+        g_assert_cmphex(gpio_in(s), ==, pulls ? 0x30 : 0);
+        qtest_quit(s);
+    }
+}
+
+/* Only a board without parts can tell that nothing else drives a pin. */
+static void test_undriven_refusal(void)
+{
+    static const struct {
+        const char *machine;
+        bool high;
+    } cases[] = {
+        { "rp2350", false },
+        { "rp2350-pico2", false }, /* The high word has QSPI pins. */
+        { "rp2350-pico2,qspi-inputs=2", true },
+    };
+
+    for (unsigned i = 0; i < G_N_ELEMENTS(cases); i++) {
+        QTestState *s = qtest_initf("-machine %s", cases[i].machine);
+
+        if (!i) {
+            /* Pin 0 is not connected to any of the board's parts. */
+            qtest_writel(s, 0x40023000, 0x240);
+            qtest_writel(s, PADS + 4, PAD_IE | PAD_PUE);
+            g_assert_cmphex(pin_state(s, 0) & 0x1c, ==, 0);
+        } else {
+            g_assert_true(readable(s, SIO + 4));
+        }
+        g_assert_cmpint(readable(s, SIO + 8), ==, cases[i].high);
+        qtest_quit(s);
+    }
+}
+
 int main(int argc, char **argv)
 {
     g_test_init(&argc, &argv, NULL);
@@ -392,5 +605,14 @@ int main(int argc, char **argv)
     qtest_add_func("/rp2350/sio-gpio/bank0-pad-storage", test_bank0_pad_storage);
     qtest_add_func("/rp2350/sio-gpio/pio-publications", test_pio_publications);
     qtest_add_func("/rp2350/sio-gpio/spi-publications", test_spi_publications);
+    qtest_add_func("/rp2350/sio-gpio/undriven-pulls", test_undriven_pulls);
+    qtest_add_func("/rp2350/sio-gpio/undriven-driver", test_undriven_driver);
+    qtest_add_func("/rp2350/sio-gpio/undriven-external",
+                   test_undriven_external);
+    qtest_add_func("/rp2350/sio-gpio/undriven-interrupt",
+                   test_undriven_interrupt);
+    qtest_add_func("/rp2350/sio-gpio/undriven-i2c", test_undriven_i2c);
+    qtest_add_func("/rp2350/sio-gpio/undriven-refusal",
+                   test_undriven_refusal);
     return g_test_run();
 }

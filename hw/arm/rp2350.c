@@ -1576,7 +1576,9 @@ static MemTxResult rp2350_cpuid_read(void *opaque, hwaddr addr, uint64_t *data,
     case 4:
     case 8:
         if (p->soc->digital_inputs == UINT64_MAX) {
-            bool sample = (addr & 8) && p->soc->qspi_inputs != UINT64_MAX;
+            /* The high word has the QSPI pins, whose pulls set no level. */
+            bool sample = addr & 8 ? p->soc->qspi_inputs != UINT64_MAX :
+                          p->soc->board->parts == RP2350_NO_PARTS;
             unsigned first = addr & 8 ? 32 : 0;
             unsigned end = addr & 8 ? 48 : 32;
 
@@ -2735,6 +2737,9 @@ static void rp2350_fixture_init(MachineState *machine)
         }
         object_property_add_child(OBJECT(s), padname, OBJECT(pads));
         qdev_prop_set_bit(pads, "qspi", i);
+        /* On the other boards, a part this model lacks may drive the pin. */
+        qdev_prop_set_bit(pads, "resolve-undriven",
+                          !i && s->board->parts == RP2350_NO_PARTS);
         sysbus_realize_and_unref(SYS_BUS_DEVICE(pads), &error_fatal);
         sysbus_mmio_map(SYS_BUS_DEVICE(pads), 0, 0x40038000 + i * 0x8000);
         qdev_connect_gpio_out_named(resets, "reset", 3 + i,
@@ -3925,7 +3930,8 @@ static void rp2350_fixture_class_init(ObjectClass *oc, const void *data)
                               rp2350_set_digital_inputs, NULL, NULL);
     object_class_property_set_description(oc, "digital-inputs",
         "Explicit SIO digital input fixture, GPIO0..47 and QSPI bits58..63; "
-        "disconnects the board parts; without it, reads of undriven pins fail");
+        "disconnects the board parts. Without it, undriven pins follow their "
+        "pulls on board=pico2 and read low or fail on the other boards");
     object_class_property_add(oc, "qspi-inputs", "uint64",
                               rp2350_get_qspi_inputs,
                               rp2350_set_qspi_inputs, NULL, NULL);

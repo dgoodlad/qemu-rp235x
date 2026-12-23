@@ -57,14 +57,17 @@ Board parts:
 Missing devices and limits
 --------------------------
 
-Simple Pico SDK programs that use the UART, GPIO outputs, timers and both cores
-run unmodified. Others stop at something in this list:
+Simple Pico SDK programs that use the UART, GPIO, timers and both cores run
+unmodified on ``rp2350-pico2``. Others stop at something in this list:
 
-* Reading a GPIO input that nothing drives gives a bus fault, even with a pull
-  enabled. Nothing drives the pins of ``rp2350-pico2``, so ``gpio_get()``
-  stops a program there. To give every input a fixed level, replace
-  ``qspi-inputs=2`` with ``digital-inputs=0x0800000000000000`` and add the bits
-  of the pins that are high.
+* Nothing outside the chip drives the pins of ``rp2350-pico2``, so an input
+  follows its pull and a button is never pressed. To choose the inputs' levels,
+  replace ``qspi-inputs=2`` with ``digital-inputs=0x0800000000000000`` and add
+  the bits of the pins that are high. That fixes every input for the whole run.
+* On the Waveshare boards an input that no modelled part drives ignores its pull
+  and reads low. A part this model lacks may drive that pin on a real board.
+* The I2C controllers lack the XOR, SET and CLR register addresses, so the
+  SDK's ``i2c_init()`` faults.
 * UART0 passes bytes straight to and from ``-serial``, whatever the baud rate
   and the pins are set to. Its pins carry no signal, and it does not work with
   DMA.

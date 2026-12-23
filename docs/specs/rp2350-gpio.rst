@@ -40,10 +40,30 @@ Pads
 * In bank 0, drive strength, Schmitt trigger and slew rate are stored and have
   no effect. Changing them on the QSPI pads raises a bus error, and so does
   changing VOLTAGE_SELECT.
-* Setting both pulls on a pin that has no input level raises a bus error.
-* A pin nobody drives has no level. SIO input reads raise a bus error until a
-  board part, or a machine option, supplies a level in that half of the bank.
-* There is no loopback from output to input, no contention and no voltage.
+* There is no voltage and no contention: a level from outside the chip always
+  wins over the chip's own driver.
+
+What a pin reads when nothing outside the chip drives it depends on the board.
+``rp2350-pico2`` has no parts, so there the pin itself decides:
+
+* If the pad drives the pin, the input reads the driven level.
+* Otherwise a pull-up reads high and a pull-down reads low. With both pulls set
+  the pin keeps its present level, as the datasheet's bus keeper does.
+* With neither, the pin floats. The datasheet gives no level; the model reads
+  low.
+* The high input register also holds the QSPI pins, which do not follow their
+  pulls. Reading it raises a bus error unless ``qspi-inputs`` is set.
+* PWM levels are computed when they are read. A pin's own PWM output raises its
+  GPIO interrupt only when a read finds the level changed, so late or never. A
+  PIO program may also see it late or not at all.
+* Erratum RP2350-E9, where a pull-down on stepping A2 fails to pull an input
+  low, is not modelled, even with ``silicon-profile=a2``.
+
+The Waveshare boards have parts that this model lacks, so there the level of
+such a pin is unknown. It reads low whatever its pull, and an output does not
+loop back to its input. Setting both pulls on it raises a bus error. So does
+reading an input register in which no pin has a level from a modelled part or a
+machine option.
 
 Interrupts
 ----------
@@ -67,14 +87,14 @@ and read ``pin-stateN``, ``pin-generationN`` and ``pin-timeN``.
 Bits   Meaning
 ====== ===========================================================
 0, 1   Pad output value, and whether the pad drives it
-2, 3   External input value, and whether there is one
+2, 3   Pin's input level, and whether it comes from outside the chip
 4, 5   Input after input-enable, and the effective input-enable
 6, 7   ISO and OD
 8, 9   Selected peripheral's output and output enable
 10, 11 The same after OUTOVER and OEOVER
 16-20  FUNCSEL
 21-26  OUTOVER, OEOVER and INOVER, two bits each
-27, 28 Input after INOVER, and whether it is valid
+27, 28 Input after INOVER, and whether bits 3 and 5 are both set
 ====== ===========================================================
 
 Rules for observers:

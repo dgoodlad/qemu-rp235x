@@ -22,7 +22,7 @@ OBJECT_DECLARE_SIMPLE_TYPE(RP2350Pads, RP2350_PADS)
 struct RP2350Pads {
     SysBusDevice parent;
     MemoryRegion mmio;
-    bool qspi, held_reset;
+    bool qspi, resolve_undriven, held_reset;
     uint16_t pad[48];
     bool oe[48], drive[48];
     bool value[48], ie[48];
@@ -86,10 +86,18 @@ static void pads_update(RP2350Pads *s, unsigned n)
         s->value[n] = !!(s->from_io[n] & (1u << 10));
         s->ie[n] = !!(s->pad[n] & 0x40);
         s->bias[n] = (s->pad[n] >> 2) & 3;
-        if (s->bias[n] == 3) {
-            /* Bus keeper follows the explicit input, never both resistors. */
-            s->bias[n] = s->input[n] ? 2 : 1;
+    }
+    if (s->resolve_undriven && !s->input_valid[n]) {
+        /* Without a pull or a driver the pin floats; it reads low here. */
+        if (s->drive[n]) {
+            s->input[n] = s->value[n];
+        } else if (s->bias[n] != 3) {
+            s->input[n] = s->bias[n] == 2;
         }
+    }
+    if (s->bias[n] == 3) {
+        /* Bus keeper holds the pin's present level, never both resistors. */
+        s->bias[n] = s->input[n] ? 2 : 1;
     }
     bool input = s->input[n] && s->ie[n];
     unsigned inover = (s->from_io[n] >> 25) & 3;
@@ -163,7 +171,8 @@ static MemTxResult pads_write(void *opaque, hwaddr offset, uint64_t data,
                           ~(reg && !s->qspi ? 0x1ffu : 0x1ccu))) {
         return MEMTX_DECODE_ERROR;
     }
-    if (reg && (next & 12) == 12 && !s->input_valid[reg - 1]) {
+    if (reg && (next & 12) == 12 && !s->input_valid[reg - 1] &&
+        !s->resolve_undriven) {
         /* No input sample means no defined bus-keeper control decision. */
         return MEMTX_DECODE_ERROR;
     }
@@ -342,6 +351,8 @@ static void pads_reset(Object *obj, ResetType type)
 
 static const Property pads_props[] = {
     DEFINE_PROP_BOOL("qspi", RP2350Pads, qspi, false),
+    /* A pin with no external level takes it from its own driver or pull. */
+    DEFINE_PROP_BOOL("resolve-undriven", RP2350Pads, resolve_undriven, false),
 };
 
 static void pads_class_init(ObjectClass *oc, const void *data)
