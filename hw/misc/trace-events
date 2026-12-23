@@ -417,3 +417,22 @@ iommu_testdev_dma_read(uint64_t gva, uint32_t len) "gva=0x%" PRIx64 " len=%u"
 iommu_testdev_dma_verify(uint32_t expected, uint32_t actual) "expected=0x%x actual=0x%x"
 iommu_testdev_dma_result(uint32_t result) "DMA completed result=0x%x"
 iommu_testdev_dma_armed(bool armed) "armed=%d"
+
+# rp2350-pio.c: actual primitive operations; no expected-state counters.
+rp2350_pio_reset(unsigned block) "block=%u"
+rp2350_pio_bind(unsigned block, unsigned source, int channel, uint64_t generation) "block=%u source=%u channel=%d generation=%" PRIu64
+rp2350_pio_edge(unsigned count) "count=%u"
+rp2350_pio_sync(unsigned block) "block=%u"
+rp2350_pio_divider(unsigned block, unsigned sm) "block=%u sm=%u"
+rp2350_pio_exec(unsigned block, unsigned sm, bool forced, bool entering, bool complete) "block=%u sm=%u forced=%d entering=%d complete=%d"
+rp2350_pio_input(unsigned block, bool nonsecure, uint64_t mask) "block=%u nonsecure=%d mask=%" PRIu64
+rp2350_pio_checkpoint(unsigned sequence) "sequence=%u"
+rp2350_pio_observe(unsigned block, int64_t epoch, uint64_t cycle, uint32_t pins, uint32_t oe, uint32_t irq, uint32_t flevel, uint32_t fdebug, unsigned irq_out) "block=%u epoch=%" PRId64 " cycle=%" PRIu64 " pins=0x%x oe=0x%x irq=0x%x flevel=0x%x fdebug=0x%x irq_out=%u"
+rp2350_pio_offer(unsigned block, unsigned source, int64_t epoch, uint64_t cycle, bool accepted) "block=%u source=%u epoch=%" PRId64 " cycle=%" PRIu64 " accepted=%d"
+
+# Separate, opt-in RX reservation witnesses; not a pin/FIFO lineage oracle.
+rp2350_piorx_frame(unsigned block, uint64_t seq, bool end, uint64_t reads) "block=%u seq=%" PRIu64 " end=%d reads=%" PRIu64
+rp2350_piorx_request(unsigned block, uint64_t seq, uint64_t id, unsigned sm, unsigned offset, unsigned size, unsigned attrs, unsigned extra, unsigned before) "block=%u seq=%" PRIu64 " id=%" PRIu64 " sm=%u offset=0x%x size=%u attrs=0x%x extra=0x%x before=%u"
+rp2350_piorx_identity(unsigned block, uint64_t seq, uint64_t id, bool bound, int channel, uint64_t generation, uint64_t token, bool issued) "block=%u seq=%" PRIu64 " id=%" PRIu64 " bound=%d channel=%d generation=%" PRIu64 " token=%" PRIu64 " issued=%d"
+rp2350_piorx_result(unsigned block, uint64_t seq, uint64_t id, unsigned after, uint32_t data, unsigned result) "block=%u seq=%" PRIu64 " id=%" PRIu64 " after=%u data=0x%x result=%u"
+rp2350_piorx_reset(unsigned block, uint64_t seq) "block=%u seq=%" PRIu64
