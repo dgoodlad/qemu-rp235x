@@ -47,3 +47,14 @@ pl330_iomem_read(uint32_t addr, uint32_t data) "addr: 0x%08"PRIx32" data: 0x%08"
 
 # xilinx_axidma.c
 xilinx_axidma_loading_desc_fail(uint32_t res) "error:%u"
+
+# rp2350-dma.c: passive checked-bus observations, not transfer expectations.
+rp2350_dma_frame(uint64_t seq, bool end, uint64_t issues) "seq=%" PRIu64 " end=%d issues=%" PRIu64
+rp2350_dma_issue(uint64_t seq, uint64_t id, unsigned channel, unsigned source, uint64_t generation, uint64_t token, uint32_t read, uint32_t write, unsigned size, unsigned attrs) "seq=%" PRIu64 " id=%" PRIu64 " channel=%u source=%u generation=%" PRIu64 " token=%" PRIu64 " read=0x%x write=0x%x size=%u attrs=0x%x"
+rp2350_dma_bus(uint64_t seq, uint64_t id, bool write, uint32_t address, unsigned size, uint32_t data, unsigned result, bool accessed) "seq=%" PRIu64 " id=%" PRIu64 " write=%d address=0x%x size=%u data=0x%x result=%u accessed=%d"
+rp2350_dma_end(uint64_t seq, uint64_t id, uint32_t errors, bool interrupted) "seq=%" PRIu64 " id=%" PRIu64 " errors=0x%x interrupted=%d"
+
+# Transaction boundaries and DMA interrupt outputs, not individual bus beats.
+rp2350_profile_dma(const char *event, unsigned channel, unsigned source, uint32_t count, uint32_t errors) "%s channel=%u source=%u count=%u errors=%x"
+rp2350_profile_irq(unsigned line, bool level) "line=%u level=%d"
+rp2350_profile_refused(unsigned channel, unsigned old, unsigned next, unsigned credits, int64_t ns) "channel=%u old=%u next=%u credits=%u ns=%" PRId64
