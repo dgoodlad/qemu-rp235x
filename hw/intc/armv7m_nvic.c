@@ -1574,6 +1574,19 @@ static uint32_t nvic_readl(NVICState *s, uint32_t offset, MemTxAttrs attrs)
     }
 }
 
+/*
+ * Security attribution changed. Cached translations of fetch addresses no
+ * longer hold, and a TLB flush alone leaves directly chained blocks
+ * executable, so also leave the chain: the next block is then looked up
+ * against the new attribution. Under icount the register store ends its
+ * block, which makes this exact to the instruction.
+ */
+static void nvic_sau_changed(ARMCPU *cpu)
+{
+    tlb_flush(CPU(cpu));
+    cpu_exit(CPU(cpu));
+}
+
 static void nvic_writel(NVICState *s, uint32_t offset, uint32_t value,
                         MemTxAttrs attrs)
 {
@@ -2023,6 +2036,7 @@ static void nvic_writel(NVICState *s, uint32_t offset, uint32_t value,
             return;
         }
         cpu->env.sau.ctrl = value & 3;
+        nvic_sau_changed(cpu);
         break;
     case 0xdd4: /* SAU_TYPE */
         if (!arm_feature(&cpu->env, ARM_FEATURE_V8)) {
@@ -2058,7 +2072,7 @@ static void nvic_writel(NVICState *s, uint32_t offset, uint32_t value,
             return;
         }
         cpu->env.sau.rbar[region] = value & ~0x1f;
-        tlb_flush(CPU(cpu));
+        nvic_sau_changed(cpu);
         break;
     }
     case 0xde0: /* SAU_RLAR */
@@ -2075,7 +2089,7 @@ static void nvic_writel(NVICState *s, uint32_t offset, uint32_t value,
             return;
         }
         cpu->env.sau.rlar[region] = value & ~0x1c;
-        tlb_flush(CPU(cpu));
+        nvic_sau_changed(cpu);
         break;
     }
     case 0xde4: /* SFSR */
