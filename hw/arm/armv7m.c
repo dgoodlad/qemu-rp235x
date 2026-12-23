@@ -468,6 +468,8 @@ static void armv7m_realize(DeviceState *dev, Error **errp)
                               s->refclk);
     }
     qdev_connect_clock_in(DEVICE(&s->systick[M_REG_NS]), "cpuclk", s->cpuclk);
+    qdev_prop_set_uint32(DEVICE(&s->systick[M_REG_NS]), "calibration",
+                         s->systick_calibration);
     if (!sysbus_realize(SYS_BUS_DEVICE(&s->systick[M_REG_NS]), errp)) {
         return;
     }
@@ -489,6 +491,8 @@ static void armv7m_realize(DeviceState *dev, Error **errp)
         }
         qdev_connect_clock_in(DEVICE(&s->systick[M_REG_S]), "cpuclk",
                               s->cpuclk);
+        qdev_prop_set_uint32(DEVICE(&s->systick[M_REG_S]), "calibration",
+                             s->systick_calibration);
 
         if (!sysbus_realize(SYS_BUS_DEVICE(&s->systick[M_REG_S]), errp)) {
             return;
@@ -562,6 +566,8 @@ static const Property armv7m_properties[] = {
                      TYPE_M_PROFILE_CP, Object *),
     DEFINE_PROP_UINT32("init-svtor", ARMv7MState, init_svtor, 0),
     DEFINE_PROP_UINT32("init-nsvtor", ARMv7MState, init_nsvtor, 0),
+    DEFINE_PROP_UINT32("systick-calibration", ARMv7MState,
+                       systick_calibration, UINT32_MAX),
     DEFINE_PROP_BOOL("enable-bitband", ARMv7MState, enable_bitband, false),
     DEFINE_PROP_BOOL("start-powered-off", ARMv7MState, start_powered_off,
                      false),

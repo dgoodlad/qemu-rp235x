@@ -50,6 +50,8 @@ OBJECT_DECLARE_SIMPLE_TYPE(ARMv7MState, ARMV7M)
  * + Property "idau": IDAU interface (forwarded to CPU object)
  * + Property "init-svtor": secure VTOR reset value (forwarded to CPU object)
  * + Property "init-nsvtor": non-secure VTOR reset value (forwarded to CPU object)
+ * + Property "systick-calibration": fixed SYST_CALIB for both banks, or
+ *   UINT32_MAX to derive it from the reference clock (default)
  * + Property "vfp": enable VFP (forwarded to CPU object)
  * + Property "dsp": enable DSP (forwarded to CPU object)
  * + Property "enable-bitband": expose bitbanded IO
@@ -103,6 +105,7 @@ struct ARMv7MState {
     Object *m_coprocessor;
     uint32_t init_svtor;
     uint32_t init_nsvtor;
+    uint32_t systick_calibration;
     uint32_t mpu_ns_regions;
     uint32_t mpu_s_regions;
     bool enable_bitband;

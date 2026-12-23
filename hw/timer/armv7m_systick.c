@@ -15,6 +15,7 @@
 #include "hw/core/irq.h"
 #include "hw/core/sysbus.h"
 #include "hw/core/qdev-clock.h"
+#include "hw/core/qdev-properties.h"
 #include "qemu/timer.h"
 #include "qemu/log.h"
 #include "qemu/module.h"
@@ -86,6 +87,10 @@ static MemTxResult systick_read(void *opaque, hwaddr addr, uint64_t *data,
         val = ptimer_get_count(s->ptimer);
         break;
     case 0xc: /* SysTick Calibration Value.  */
+        if (s->calibration != UINT32_MAX) {
+            val = s->calibration;
+            break;
+        }
         /*
          * In real hardware it is possible to make this register report
          * a different value from what the reference clock is actually
@@ -94,9 +99,8 @@ static MemTxResult systick_read(void *opaque, hwaddr addr, uint64_t *data,
          * report the theoretical correct value as described in the
          * knowledgebase article at
          * https://developer.arm.com/documentation/ka001325/latest
-         * If necessary, we could implement an extra QOM property on this
-         * device to force the STCALIB value to something different from
-         * the "correct" value.
+         * A board can override this using the calibration property when
+         * its integration hardwires a value independent of the input clock.
          */
         if (!clock_has_source(s->refclk)) {
             val = SYSCALIB_NOREF;
@@ -287,11 +291,16 @@ static const VMStateDescription vmstate_systick = {
     }
 };
 
+static const Property systick_properties[] = {
+    DEFINE_PROP_UINT32("calibration", SysTickState, calibration, UINT32_MAX),
+};
+
 static void systick_class_init(ObjectClass *klass, const void *data)
 {
     DeviceClass *dc = DEVICE_CLASS(klass);
 
     dc->vmsd = &vmstate_systick;
+    device_class_set_props(dc, systick_properties);
     device_class_set_legacy_reset(dc, systick_reset);
     dc->realize = systick_realize;
 }

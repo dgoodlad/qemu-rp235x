@@ -30,6 +30,8 @@ OBJECT_DECLARE_SIMPLE_TYPE(SysTickState, SYSTICK)
  *    (used when SYST_CSR.CLKSOURCE == 0)
  *  + Clock input "cpuclk" is the main CPU clock
  *    (used when SYST_CSR.CLKSOURCE == 1)
+ *  + Property "calibration": fixed SYST_CALIB readback, or UINT32_MAX
+ *    to derive calibration from the reference clock (default)
  */
 
 struct SysTickState {
@@ -45,6 +47,7 @@ struct SysTickState {
     qemu_irq irq;
     Clock *refclk;
     Clock *cpuclk;
+    uint32_t calibration;
 };
 
 #endif
