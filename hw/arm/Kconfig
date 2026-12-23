@@ -671,6 +671,12 @@ config MSF2
     select SSI
     select UNIMP
 
+config RP2350
+    bool
+    default y
+    depends on TCG && ARM
+    select ARM_V7M
+
 config ARMSSE
     bool
     select ARM_V7M
