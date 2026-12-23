@@ -22,7 +22,7 @@ struct RP2350Resets {
     MemoryRegion mmio;
     uint32_t request, wdsel;
     bool watchdog;
-    qemu_irq reset[21]; /* I2C0=17, PWM=18, I2C1=19, SYSCFG=20. */
+    qemu_irq reset[22]; /* I2C0=17, PWM=18, I2C1=19, SYSCFG=20, UART0=21. */
     /* Bits whose peripheral is Non-secure-accessible (ACCESSCTRL). */
     uint32_t nonsecure;
     Clock *pio[3];
@@ -56,6 +56,7 @@ static void resets_update(RP2350Resets *s)
     qemu_set_irq(s->reset[17], !!(active & (1u << 4)));
     qemu_set_irq(s->reset[19], !!(active & (1u << 5)));
     qemu_set_irq(s->reset[20], !!(active & (1u << 20)));
+    qemu_set_irq(s->reset[21], !!(active & (1u << 26)));
 }
 
 static void resets_watchdog(void *opaque, int n, int level)
@@ -199,7 +200,7 @@ static void resets_init(Object *obj)
 
     qdev_init_gpio_in_named(DEVICE(s), resets_watchdog, "watchdog", 1);
     qdev_init_gpio_in_named(DEVICE(s), resets_nonsecure, "nonsecure", 29);
-    qdev_init_gpio_out_named(DEVICE(s), s->reset, "reset", 21);
+    qdev_init_gpio_out_named(DEVICE(s), s->reset, "reset", 22);
     for (unsigned i = 0; i < 2; i++) {
         g_autofree char *name = g_strdup_printf("i2c%u", i);
 

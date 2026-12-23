@@ -1584,7 +1584,7 @@ void main(void)
         r->value[0] = REG(ctrl);
         REG(ctrl) = 0x901f; /* NULL mux; inverted zero output, forced OE low. */
         r->value[1] = REG(ctrl);
-        probe_store(ctrl, 0x6002); /* Mixed override plus unsupported UART mux. */
+        probe_store(ctrl, 0x600a); /* Mixed override plus unsupported USB mux. */
         r->value[2] = REG(ctrl);
         probe_load(base + (CORE ? 0 : 0x180)); /* USB PHY / unmodeled register. */
         REG(access) = CORE ? 0xacce00dc : 0xacce00ec;

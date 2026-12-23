@@ -21,9 +21,15 @@ raise a NOCP fault.
 Pin functions
 -------------
 
-Bank 0 supports SPI (function 1), I2C (3), PWM (4), SIO (5), PIO0 to PIO2
-(6 to 8) and NULL (31). Selecting another function, UART included, raises a
-bus error. OUTOVER, OEOVER, INOVER and IRQOVER apply as documented.
+Bank 0 supports SPI (function 1), UART (2, and 11 on the pins that have it),
+I2C (3), PWM (4), SIO (5), PIO0 to PIO2 (6 to 8) and NULL (31). Selecting
+another function raises a bus error. OUTOVER, OEOVER, INOVER and IRQOVER apply
+as documented.
+
+A UART pin stores its function but carries no signal: it does not drive its
+output, and UART0 does not read it.
+
+A Non-secure pin cannot use a Secure peripheral. Its function becomes NULL.
 
 Pads
 ----

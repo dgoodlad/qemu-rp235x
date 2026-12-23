@@ -35,7 +35,7 @@ struct RP2350IO {
     qemu_irq pwm_edge_demand[24];
     bool pio_out[3][48], pio_oe[3][48], pio_nonsecure[3], gpio_nonsecure[48];
     bool spi_out[2][3], spi_oe[2][3], spi_nonsecure[2];
-    bool i2c_low[2][2], i2c_nonsecure[2];
+    bool i2c_low[2][2], i2c_nonsecure[2], uart_nonsecure[2];
     qemu_irq out[48], oe[48], in[48];
     qemu_irq spi_in[6];
     qemu_irq i2c_in[2][2];
@@ -61,6 +61,21 @@ static void io_set_ctrl(RP2350IO *s, unsigned pin, uint32_t value)
 static bool io_override(bool source, unsigned value)
 {
     return value < 2 ? source ^ value : value == 3;
+}
+
+/*
+ * Table 677: function 2 is a UART on every pin; function 11 is the same UART's
+ * TX and RX on the pins where function 2 is CTS and RTS.
+ */
+static bool io_is_uart(unsigned pin, unsigned function)
+{
+    return function == 2 || (function == 11 && (pin & 2));
+}
+
+/* Pins 0-3 are UART0, then the instance changes every eight pins. */
+static unsigned io_uart_instance(unsigned pin)
+{
+    return ((pin + 4) >> 3) & 1;
 }
 
 static unsigned io_pwm_channel(unsigned pin)
@@ -408,6 +423,7 @@ static void io_update(RP2350IO *s, unsigned n)
     bool pio = !s->qspi && function >= 6 && function <= 8;
     bool spi = !s->qspi && function == 1;
     bool i2c = !s->qspi && function == 3;
+    bool uart = !s->qspi && io_is_uart(n, function);
     bool out, oe;
 
     /* Security changes permanently coerce the selected function to NULL. */
@@ -415,6 +431,7 @@ static void io_update(RP2350IO *s, unsigned n)
         ((pio && !s->pio_nonsecure[function - 6]) ||
          (spi && !s->spi_nonsecure[(n >> 3) & 1]) ||
          (i2c && !s->i2c_nonsecure[(n >> 1) & 1]) ||
+         (uart && !s->uart_nonsecure[io_uart_instance(n)]) ||
          (!s->qspi && function == 4 && !s->pwm_nonsecure))) {
         io_set_ctrl(s, n, s->ctrl[n] | 31);
     }
@@ -501,6 +518,7 @@ static MemTxResult io_write(void *opaque, hwaddr offset, uint64_t data,
     function = next & ~(s->qspi ? 0x3f000u : 0x3003f000u);
     if (function != 31 &&
         !(!s->qspi && function == 1) &&
+        !(!s->qspi && io_is_uart(n, function)) &&
         !(!s->qspi && function == 3) &&
         !(!s->qspi && function == 4) &&
         !(!s->qspi && function == 5) &&
@@ -648,6 +666,18 @@ static void io_i2c_security(void *opaque, int n, int level)
     }
 }
 
+static void io_uart_security(void *opaque, int n, int level)
+{
+    RP2350IO *s = opaque;
+
+    s->uart_nonsecure[n] = level;
+    for (unsigned pin = 0; pin < 48; pin++) {
+        if (io_uart_instance(pin) == n) {
+            io_update(s, pin);
+        }
+    }
+}
+
 static void io_pwm(void *opaque, int n, int level)
 {
     RP2350IO *s = opaque;
@@ -732,6 +762,7 @@ static void io_init(Object *obj)
     qdev_init_gpio_in_named(DEVICE(s), io_edge_demand, "edge-demand", 48);
     qdev_init_gpio_in_named(DEVICE(s), io_i2c1, "from-i2c1", 2);
     qdev_init_gpio_in_named(DEVICE(s), io_i2c1_security, "i2c1-nsp", 1);
+    qdev_init_gpio_in_named(DEVICE(s), io_uart_security, "uart-nsp", 2);
     qdev_init_gpio_out_named(DEVICE(s), s->out, "out-to-pad", 48);
     qdev_init_gpio_out_named(DEVICE(s), s->oe, "oe-to-pad", 48);
     qdev_init_gpio_out_named(DEVICE(s), s->in, "in-to-peri", 48);

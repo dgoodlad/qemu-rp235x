@@ -145,7 +145,7 @@ struct RP2350MachineState {
     MachineState parent;
     ARMv7MState core[2];
     RP2350Port port[3];
-    MemoryRegion sram, rom, control, xip_aux_qmi;
+    MemoryRegion sram, rom, control, xip_aux_qmi, uart_atomic;
     AddressSpace bus, dma_bus;
     uint8_t uart_access, powman_access, watchdog_access, clocks_access, lock;
     uint8_t resets_access, rosc_access, trng_access, sha_access, sysinfo_access;
@@ -161,7 +161,8 @@ struct RP2350MachineState {
     /* Policy words for endpoints that have no functional model yet. */
     uint8_t absent_access[9];
     uint8_t force_core_ns;
-    DeviceState *i2c[2], *spi[2];
+    DeviceState *i2c[2], *spi[2], *uart;
+    bool uart_held; /* by RESETS */
     uint8_t pwm_access;
     RP2350PIOFabric *pio;
     DeviceState *dma, *bank0, *resets, *sio_gpio, *bank0_pads;
@@ -342,6 +343,16 @@ static void rp2350_i2c_policy_changed(RP2350MachineState *s)
 
         qemu_set_irq(qdev_get_gpio_in_named(s->bank0, io, 0), nonsecure);
     }
+}
+
+static uint8_t *rp2350_absent_policy_word(RP2350MachineState *s, hwaddr addr);
+
+static void rp2350_uart_policy_changed(RP2350MachineState *s)
+{
+    qemu_set_irq(qdev_get_gpio_in_named(s->bank0, "uart-nsp", 0),
+                 s->uart_access & 2);
+    qemu_set_irq(qdev_get_gpio_in_named(s->bank0, "uart-nsp", 1),
+                 *rp2350_absent_policy_word(s, 0xa4) & 2);
 }
 
 static void rp2350_pwm_policy_changed(RP2350MachineState *s)
@@ -670,8 +681,6 @@ static bool rp2350_gpio_hidden(RP2350MachineState *s, hwaddr addr,
  * Peripheral accesses cross this checked, attribute-preserving port.
  * SRAM ACCESSCTRL policy is not implemented by this fixture.
  */
-static uint8_t *rp2350_absent_policy_word(RP2350MachineState *s, hwaddr addr);
-
 /*
  * Datasheet 10.6.2.2: a peripheral's RESETS bit is Non-secure-accessible if
  * and only if the peripheral is. JTAG has no bus peripheral, so Non-secure
@@ -970,6 +979,9 @@ static MemTxResult rp2350_port_write(void *opaque, hwaddr addr, uint64_t data,
     if (addr >= 0x40070000 && addr < 0x40074000 &&
         !rp2350_allowed(p->soc->uart_access, attrs)) {
         return MEMTX_ACCESS_ERROR;
+    }
+    if (addr >= 0x40070000 && addr < 0x40074000 && p->soc->uart_held) {
+        return MEMTX_OK;
     }
     if (addr >= 0x40080000 && addr < 0x40090000 &&
         !rp2350_allowed(p->soc->spi_access[(addr - 0x40080000) / 0x8000],
@@ -1396,6 +1408,7 @@ static MemTxResult rp2350_control_write(void *opaque, hwaddr addr,
             rp2350_spi_policy_changed(s);
             memset(s->i2c_access, 0xfc, sizeof(s->i2c_access));
             rp2350_i2c_policy_changed(s);
+            rp2350_uart_policy_changed(s);
             s->pwm_access = 0xfc;
             rp2350_pwm_policy_changed(s);
             memset(s->sram_access, 0xff, sizeof(s->sram_access));
@@ -1485,6 +1498,9 @@ static MemTxResult rp2350_control_write(void *opaque, hwaddr addr,
         }
         if (*access != old_access && (addr == 0x84 || addr == 0x88)) {
             rp2350_i2c_policy_changed(s);
+        }
+        if (*access != old_access && (addr == 0xa0 || addr == 0xa4)) {
+            rp2350_uart_policy_changed(s);
         }
         if (*access != old_access && addr == 0x8c) {
             rp2350_pwm_policy_changed(s);
@@ -2042,6 +2058,7 @@ static void rp2350_accessctrl_reset(RP2350MachineState *s)
     rp2350_spi_policy_changed(s);
     memset(s->i2c_access, 0xfc, sizeof(s->i2c_access));
     rp2350_i2c_policy_changed(s);
+    rp2350_uart_policy_changed(s);
     s->pwm_access = 0xfc;
     rp2350_pwm_policy_changed(s);
     memset(s->sram_access, 0xff, sizeof(s->sram_access));
@@ -2370,6 +2387,74 @@ static void rp2350_i2c_irq(void *opaque, int n, int level)
     }
 }
 
+static void rp2350_uart_irq(void *opaque, int n, int level)
+{
+    RP2350MachineState *s = opaque;
+
+    for (unsigned i = 0; i < 2; i++) {
+        s->external_irq[i][33] = level;
+        qemu_set_irq(rp2350_core_irq(s, i, 33), level);
+    }
+}
+
+static void rp2350_uart_reset(void *opaque, int n, int level)
+{
+    RP2350MachineState *s = opaque;
+
+    if (s->uart_held == !!level) {
+        return;
+    }
+    /*
+     * The PL011 model does not know that it is held. rp2350_port_write()
+     * drops writes meanwhile, and the reset at release drops received bytes.
+     */
+    s->uart_held = level;
+    device_cold_reset(s->uart);
+    /* The PL011 model clears its interrupts without lowering the line. */
+    rp2350_uart_irq(s, 0, 0);
+}
+
+/*
+ * Datasheet 2.1.3: the UART has no atomic registers of its own. A bus
+ * interposer turns a write to its XOR, SET or CLR address into a read and a
+ * write of the register, so the read has its usual side effects.
+ */
+static MemTxResult rp2350_uart_atomic_read(void *opaque, hwaddr addr,
+                                           uint64_t *data, unsigned size,
+                                           MemTxAttrs attrs)
+{
+    RP2350MachineState *s = opaque;
+    MemoryRegion *uart = sysbus_mmio_get_region(SYS_BUS_DEVICE(s->uart), 0);
+
+    return memory_region_dispatch_read(uart, addr & 0xfff, data,
+                                       MO_32 | MO_LE, attrs);
+}
+
+static MemTxResult rp2350_uart_atomic_write(void *opaque, hwaddr addr,
+                                            uint64_t data, unsigned size,
+                                            MemTxAttrs attrs)
+{
+    RP2350MachineState *s = opaque;
+    MemoryRegion *uart = sysbus_mmio_get_region(SYS_BUS_DEVICE(s->uart), 0);
+    uint64_t old;
+    MemTxResult result = rp2350_uart_atomic_read(s, addr, &old, size, attrs);
+
+    if (result != MEMTX_OK) {
+        return result;
+    }
+    data = addr < 0x1000 ? old ^ data :
+           addr < 0x2000 ? old | data : old & ~data;
+    return memory_region_dispatch_write(uart, addr & 0xfff, data,
+                                        MO_32 | MO_LE, attrs);
+}
+
+static const MemoryRegionOps rp2350_uart_atomic_ops = {
+    .read_with_attrs = rp2350_uart_atomic_read,
+    .write_with_attrs = rp2350_uart_atomic_write,
+    .endianness = DEVICE_LITTLE_ENDIAN,
+    .valid = { .min_access_size = 4, .max_access_size = 4 },
+};
+
 static void rp2350_gpio_irq(void *opaque, int n, int level)
 {
     RP2350MachineState *s = opaque;
@@ -2418,7 +2503,7 @@ static void rp2350_fixture_init(MachineState *machine)
 {
     RP2350MachineState *s = RP2350_MACHINE(machine);
     MemoryRegion *mem = get_system_memory();
-    DeviceState *uart, *rosc, *clocks, *resets, *trng, *sha, *sysinfo, *pads;
+    DeviceState *rosc, *clocks, *resets, *trng, *sha, *sysinfo, *pads;
     DeviceState *syscfg;
     DeviceState *ticks, *timer, *io, *usbram, *qmi, *xip, *dma;
     DeviceState *spi[2];
@@ -2906,9 +2991,15 @@ static void rp2350_fixture_init(MachineState *machine)
                                 qdev_get_gpio_in_named(trng, "reset", 0));
     qdev_connect_gpio_out_named(resets, "reset", 1,
                                 qdev_get_gpio_in_named(sha, "reset", 0));
-    uart = qdev_new("pl011");
-    sysbus_realize_and_unref(SYS_BUS_DEVICE(uart), &error_fatal);
-    sysbus_mmio_map(SYS_BUS_DEVICE(uart), 0, 0x40070000);
+    s->uart = qdev_new("pl011");
+    object_property_add_child(OBJECT(s), "uart0", OBJECT(s->uart));
+    qdev_prop_set_chr(s->uart, "chardev", serial_hd(0));
+    qdev_connect_clock_in(s->uart, "clk", qdev_get_clock_out(clocks, "peri"));
+    sysbus_realize_and_unref(SYS_BUS_DEVICE(s->uart), &error_fatal);
+    sysbus_mmio_map(SYS_BUS_DEVICE(s->uart), 0, 0x40070000);
+    memory_region_init_io(&s->uart_atomic, OBJECT(s), &rp2350_uart_atomic_ops,
+                          s, "rp2350-uart0-atomic", 0x3000);
+    memory_region_add_subregion(mem, 0x40071000, &s->uart_atomic);
 
     /* Restore global fixture policy before either CPU's reset-vector reads. */
     qemu_register_reset(rp2350_fixture_reset, s);
@@ -3024,6 +3115,10 @@ static void rp2350_fixture_init(MachineState *machine)
         qdev_connect_gpio_out_named(s->bank0, "irq", i,
                             qemu_allocate_irq(rp2350_gpio_irq, s, i));
     }
+    sysbus_connect_irq(SYS_BUS_DEVICE(s->uart), 0,
+                       qemu_allocate_irq(rp2350_uart_irq, s, 0));
+    qdev_connect_gpio_out_named(resets, "reset", 21,
+                                qemu_allocate_irq(rp2350_uart_reset, s, 0));
     for (i = 0; i < 2; i++) {
         sysbus_connect_irq(SYS_BUS_DEVICE(spi[i]), 0,
                             qemu_allocate_irq(rp2350_spi_irq, s, i));
