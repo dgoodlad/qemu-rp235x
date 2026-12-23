@@ -139,6 +139,18 @@ static void rr_deal_with_unplugged_cpus(void)
 
 static void rr_force_rcu(Notifier *notify, void *data)
 {
+    /*
+     * With icount, vCPUs must only be switched at points given by the
+     * instruction count; this notifier runs at a host-timed moment in the
+     * call_rcu thread. No kick is needed for the grace period: cpu_exec()
+     * (the RCU read-side section) returns at the end of every icount budget,
+     * which is bounded by the next QEMU_CLOCK_VIRTUAL deadline (the kick
+     * timer when there is more than one vCPU) and by INT32_MAX ns of virtual
+     * time, and the thread is outside it while all vCPUs sleep.
+     */
+    if (icount_enabled()) {
+        return;
+    }
     rr_kick_next_cpu();
 }
 
