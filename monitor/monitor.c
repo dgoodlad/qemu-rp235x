@@ -732,7 +732,8 @@ int monitor_init(MonitorOptions *opts, bool allow_hmp, Error **errp)
 
     switch (opts->mode) {
     case MONITOR_MODE_CONTROL:
-        monitor_init_qmp(chr, opts->pretty, errp);
+        monitor_init_qmp(chr, opts->pretty,
+                         !opts->has_iothread || opts->iothread, errp);
         break;
     case MONITOR_MODE_READLINE:
         if (!allow_hmp) {
@@ -741,6 +742,10 @@ int monitor_init(MonitorOptions *opts, bool allow_hmp, Error **errp)
         }
         if (opts->pretty) {
             error_setg(errp, "'pretty' is not compatible with HMP monitors");
+            return -1;
+        }
+        if (opts->has_iothread) {
+            error_setg(errp, "'iothread' is not compatible with HMP monitors");
             return -1;
         }
         monitor_init_hmp(chr, true, errp);
@@ -783,6 +788,9 @@ QemuOptsList qemu_mon_opts = {
             .type = QEMU_OPT_STRING,
         },{
             .name = "pretty",
+            .type = QEMU_OPT_BOOL,
+        },{
+            .name = "iothread",
             .type = QEMU_OPT_BOOL,
         },
         { /* end of list */ }

@@ -200,6 +200,10 @@
 #
 # @pretty: Enables pretty printing (QMP only)
 #
+# @iothread: Use the monitor I/O thread when the character device
+#     supports it (QMP only, default: true).  False uses main-thread
+#     input without out-of-band execution.  (Since: 11.0.5)
+#
 # @chardev: Name of a character device to expose the monitor on
 #
 # Since: 5.0
@@ -209,5 +213,6 @@
       '*id': 'str',
       '*mode': 'MonitorMode',
       '*pretty': 'bool',
+      '*iothread': 'bool',
       'chardev': 'str'
   } }

@@ -4917,9 +4917,9 @@ SRST
 ERST
 
 DEF("mon", HAS_ARG, QEMU_OPTION_mon, \
-    "-mon [chardev=]name[,mode=readline|control][,pretty=on|off]\n", QEMU_ARCH_ALL)
+    "-mon [chardev=]name[,mode=readline|control][,pretty=on|off][,iothread=on|off]\n", QEMU_ARCH_ALL)
 SRST
-``-mon [chardev=]name[,mode=readline|control][,pretty=on|off]``
+``-mon [chardev=]name[,mode=readline|control][,pretty=on|off][,iothread=on|off]``
     Set up a monitor connected to the chardev ``name``.
     QEMU supports two monitors: the Human Monitor Protocol
     (HMP; for human interaction), and the QEMU Monitor Protocol
@@ -4928,6 +4928,14 @@ SRST
     ``pretty`` is only valid when ``mode=control``,
     turning on JSON pretty printing to ease
     human reading and debugging.
+
+    ``iothread`` is only valid for QMP.  By default, input is handled in
+    the monitor I/O thread when the chardev supports it.  ``iothread=off``
+    uses the existing main-thread input path instead and disables
+    out-of-band execution.  This can reduce cross-thread wakeups for
+    instruction-counted guests with frequent virtual timers.  In-band
+    command dispatch and guest timer deadlines are unchanged, but monitor
+    input cannot be processed while the main thread is blocked.
 
     For example::
 

@@ -12,12 +12,14 @@
 
 #include "qemu/osdep.h"
 #include "libqtest.h"
+#include "libqmp.h"
 #include "qapi/error.h"
 #include "qapi/qapi-visit-control.h"
 #include "qobject/qdict.h"
 #include "qobject/qlist.h"
 #include "qapi/qobject-input-visitor.h"
 #include "qobject/qstring.h"
+#include "qemu/sockets.h"
 
 const char common_args[] = "-nodefaults -machine none";
 
@@ -160,6 +162,54 @@ static void test_qmp_protocol(void)
 }
 
 #ifndef _WIN32
+
+static void test_qmp_main_thread(void)
+{
+    g_autofree char *dir = g_dir_make_tmp("qmp-main-XXXXXX", NULL);
+    g_autofree char *path = g_strdup_printf("%s/control", dir);
+    QTestState *qts;
+
+    g_assert_nonnull(dir);
+    qts = qtest_initf("%s -chardev socket,id=main,path=%s,server=on,wait=off "
+                      "-mon chardev=main,mode=control,iothread=off", common_args,
+                      path);
+    for (unsigned connection = 0; connection < 2; connection++) {
+        int fd = unix_connect(path, &error_abort);
+        QDict *resp = qmp_fd_receive(fd);
+        QDict *greeting = qdict_get_qdict(resp, "QMP");
+        QList *capabilities;
+
+        g_assert_nonnull(greeting);
+        capabilities = qdict_get_qlist(greeting, "capabilities");
+        g_assert_nonnull(capabilities);
+        g_assert(qlist_empty(capabilities));
+        qobject_unref(resp);
+
+        /* Main-thread input cannot offer out-of-band execution. */
+        resp = qmp_fd(fd, "{ 'execute': 'qmp_capabilities',"
+                          " 'arguments': { 'enable': [ 'oob' ] } }");
+        qmp_expect_error_and_unref(resp, "GenericError");
+        resp = qmp_fd(fd, "{ 'execute': 'qmp_capabilities' }");
+        g_assert(qdict_haskey(resp, "return"));
+        qobject_unref(resp);
+
+        /* In-band commands retain their response order and IDs. */
+        qmp_fd_send(fd, "{ 'execute': 'query-version', 'id': 'first' }");
+        qmp_fd_send(fd, "{ 'execute': 'query-name', 'id': 'second' }");
+        resp = qmp_fd_receive(fd);
+        g_assert_cmpstr(qdict_get_str(resp, "id"), ==, "first");
+        test_version(qdict_get(resp, "return"));
+        qobject_unref(resp);
+        resp = qmp_fd_receive(fd);
+        g_assert_cmpstr(qdict_get_str(resp, "id"), ==, "second");
+        g_assert(qdict_haskey(resp, "return"));
+        qobject_unref(resp);
+        close(fd);
+    }
+    qtest_quit(qts);
+    unlink(path);
+    rmdir(dir);
+}
 
 /* Out-of-band tests */
 
@@ -345,6 +395,7 @@ int main(int argc, char *argv[])
 #ifndef _WIN32
     /* This case calls mkfifo() which does not exist on win32 */
     qtest_add_func("qmp/oob", test_qmp_oob);
+    qtest_add_func("qmp/main-thread", test_qmp_main_thread);
 #endif
     qtest_add_func("qmp/preconfig", test_qmp_preconfig);
     qtest_add_func("qmp/missing-any-arg", test_qmp_missing_any_arg);
