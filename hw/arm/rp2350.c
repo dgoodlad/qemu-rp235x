@@ -73,6 +73,7 @@ typedef struct RP2350CoreReset {
 } RP2350CoreReset;
 
 typedef enum RP2350Package {
+    RP2350_PACKAGE_BOARD,   /* Not set: the board's package */
     RP2350_QFN60,
     RP2350_QFN80,
 } RP2350Package;
@@ -80,6 +81,28 @@ typedef enum RP2350Package {
 static const char *const rp2350_package_names[] = {
     [RP2350_QFN60] = "qfn60",
     [RP2350_QFN80] = "qfn80",
+};
+
+/*
+ * The supported boards. Each also names a machine, rp2350-<name>. Everything
+ * not listed here is the chip and is the same on every board.
+ */
+typedef struct RP2350Board {
+    const char *name;           /* board= value */
+    const char *desc;
+    RP2350Package package;      /* Default for the package property */
+    /*
+     * true: one I2C1 bus on GPIO34/35 carries FT6336U touch, the OV5640
+     * SCCB, QMI8658C and ES8311 (rp2350-i2c-peers board35).
+     * false: CST816D/QMI8658C on GPIO12/13 plus a separate camera-peers bus
+     * on GPIO22/23 for the OV5640 SCCB.
+     */
+    bool shared_i2c;
+} RP2350Board;
+
+static const RP2350Board rp2350_boards[] = {
+    { "touch-lcd-2", "Waveshare RP2350-Touch-LCD-2", RP2350_QFN60, false },
+    { "touch-lcd-3-5", "Waveshare RP2350-Touch-LCD-3.5", RP2350_QFN80, true },
 };
 
 /*
@@ -140,6 +163,7 @@ struct RP2350MachineState {
     uint32_t gpio_nsmask[2];
     uint64_t digital_inputs, qspi_inputs, gpio_in;
     const RP2350Stepping *stepping;
+    const RP2350Board *board;
     RP2350Package package;
     bool quick_mode, fast_mode, profile_locked;
     /* Opt-in accurate idle warp (idle-warp=on); startup-only, default off. */
@@ -578,7 +602,7 @@ static void rp2350_memory_policy_changed(RP2350MachineState *s)
 
 static RP2350Package rp2350_package(RP2350MachineState *s)
 {
-    return s->package;
+    return s->package ? s->package : s->board->package;
 }
 
 /* NSMASK filtering is additional to the endpoint's ACCESSCTRL bus filter. */
@@ -2691,6 +2715,24 @@ static void rp2350_fixture_init(MachineState *machine)
                 qdev_get_gpio_in_named(s->i2c[i], "line-in", line));
         }
     }
+    DeviceState *peers = qdev_new("rp2350-i2c-peers");
+
+    object_property_add_child(OBJECT(s), "i2c-peers", OBJECT(peers));
+    qdev_prop_set_bit(peers, "board35", s->board->shared_i2c);
+    object_property_set_link(OBJECT(peers), "pads", OBJECT(s->bank0_pads),
+                             &error_fatal);
+    sysbus_realize_and_unref(SYS_BUS_DEVICE(peers), &error_fatal);
+    /* The 3.5-inch board shares one bus between touch and camera SCCB. */
+    DeviceState *camera = peers;
+
+    if (!s->board->shared_i2c) {
+        camera = qdev_new("rp2350-i2c-peers");
+        object_property_add_child(OBJECT(s), "camera-peers", OBJECT(camera));
+        qdev_prop_set_bit(camera, "camera", true);
+        object_property_set_link(OBJECT(camera), "pads", OBJECT(s->bank0_pads),
+                                 &error_fatal);
+        sysbus_realize_and_unref(SYS_BUS_DEVICE(camera), &error_fatal);
+    }
     memset(s->i2c_access, 0xfc, sizeof(s->i2c_access));
     rp2350_i2c_policy_changed(s);
     for (i = 0; i < 2; i++) {
@@ -2728,6 +2770,11 @@ static void rp2350_fixture_init(MachineState *machine)
     sysbus_mmio_map(SYS_BUS_DEVICE(pwm), 0, 0x400a8000);
     qdev_connect_gpio_out_named(resets, "reset", 18,
                                 qdev_get_gpio_in_named(pwm, "reset", 0));
+    /* Running-configuration operand only; no camera waveform subscription. */
+    qdev_connect_gpio_out_named(pwm, "config-valid", 11,
+        qdev_get_gpio_in_named(camera, "xclk-config-valid", 0));
+    qemu_set_irq(qdev_get_gpio_in_named(camera, "xclk-config-valid", 0),
+                 rp2350_pwm_config_valid(pwm, 11));
     for (i = 0; i < 24; i++) {
         qdev_connect_gpio_out_named(s->bank0, "pwm-edge-demand", i,
             qdev_get_gpio_in_named(pwm, "edge-demand", i));
@@ -3126,6 +3173,52 @@ static char *rp2350_get_silicon_profile(Object *obj, Error **errp)
     return g_strdup(RP2350_MACHINE(obj)->stepping->name);
 }
 
+static char *rp2350_get_board(Object *obj, Error **errp)
+{
+    return g_strdup(RP2350_MACHINE(obj)->board->name);
+}
+
+/* The board a named machine, rp2350-<board>, is fixed to; NULL otherwise. */
+static const RP2350Board *rp2350_named_board(Object *obj)
+{
+    for (unsigned i = 0; i < ARRAY_SIZE(rp2350_boards); i++) {
+        g_autofree char *type = g_strdup_printf(MACHINE_TYPE_NAME("rp2350-%s"),
+                                                rp2350_boards[i].name);
+
+        if (!strcmp(object_get_typename(obj), type)) {
+            return &rp2350_boards[i];
+        }
+    }
+    return NULL;
+}
+
+static void rp2350_set_board(Object *obj, const char *value, Error **errp)
+{
+    RP2350MachineState *s = RP2350_MACHINE(obj);
+    const RP2350Board *named = rp2350_named_board(obj);
+    const RP2350Board *board = NULL;
+
+    if (s->gpio_input) {
+        error_setg(errp, "board is startup-only");
+        return;
+    }
+    for (unsigned i = 0; i < ARRAY_SIZE(rp2350_boards); i++) {
+        if (!strcmp(value, rp2350_boards[i].name)) {
+            board = &rp2350_boards[i];
+        }
+    }
+    if (!board) {
+        error_setg(errp, "board must be touch-lcd-2 or touch-lcd-3-5");
+        return;
+    }
+    if (named && board != named) {
+        error_setg(errp, "machine %s is fixed to board %s",
+                   object_get_typename(obj), named->name);
+        return;
+    }
+    s->board = board;
+}
+
 static char *rp2350_get_package(Object *obj, Error **errp)
 {
     return g_strdup(rp2350_package_names[rp2350_package(RP2350_MACHINE(obj))]);
@@ -3405,7 +3498,9 @@ static void rp2350_pause_free(Object *obj, const char *name, void *opaque)
 static void rp2350_fixture_instance_init(Object *obj)
 {
     RP2350MachineState *s = RP2350_MACHINE(obj);
+    const RP2350Board *named = rp2350_named_board(obj);
 
+    s->board = named ? named : &rp2350_boards[0];
     s->stepping = &rp2350_steppings[0];
 
     object_property_add(obj, "pause-at-ns", "int64", NULL, rp2350_pause_set,
@@ -3460,7 +3555,7 @@ static void rp2350_fixture_class_init(ObjectClass *oc, const void *data)
     MProfileCPClass *cp = M_PROFILE_CP_CLASS(
         object_class_dynamic_cast(oc, TYPE_M_PROFILE_CP));
 
-    mc->desc = "Raspberry Pi RP2350 (experimental)";
+    mc->desc = "Raspberry Pi RP2350 (experimental; board= selects the board)";
     mc->init = rp2350_fixture_init;
     mc->min_cpus = mc->max_cpus = mc->default_cpus = 2;
     ic->check = rp2350_idau;
@@ -3546,10 +3641,17 @@ static void rp2350_fixture_class_init(ObjectClass *oc, const void *data)
         "Chip stepping: a4-control (default) or a2. a2 changes the chip ID, "
         "the clk_sys reset source, POWMAN scratch writes from Non-secure code, "
         "erratum RP2350-E3 and one RCP reset rule");
+    object_class_property_add_str(oc, "board", rp2350_get_board,
+                                  rp2350_set_board);
+    object_class_property_set_description(oc, "board",
+        "touch-lcd-2 (default): QFN-60 package, CST816D/QMI8658C on GPIO12/13 "
+        "and OV5640 SCCB on GPIO22/23. touch-lcd-3-5: QFN-80 package and one "
+        "GPIO34/35 bus with FT6336U, OV5640, QMI8658C and ES8311. The panel "
+        "receiver is a separate -device");
     object_class_property_add_str(oc, "package", rp2350_get_package,
                                   rp2350_set_package);
     object_class_property_set_description(oc, "package",
-        "qfn60 (default) or qfn80. Selects "
+        "qfn60 or qfn80; defaults to the board's package. Selects "
         "SYSINFO.PACKAGE_SEL and, with silicon-profile=a2, erratum RP2350-E3");
     object_class_property_add(oc, "dma-probe", "uint64", rp2350_dma_probe,
                               NULL, NULL, NULL);
@@ -3598,9 +3700,34 @@ static const TypeInfo rp2350_memory_iommu_type = {
     .class_init = rp2350_memory_iommu_class_init,
 };
 
+/* rp2350-<board>: rp2350 with its board fixed. */
+static void rp2350_board_class_init(ObjectClass *oc, const void *data)
+{
+    const RP2350Board *board = data;
+
+    MACHINE_CLASS(oc)->desc = g_strdup_printf(
+        "%s (RP2350, experimental)", board->desc);
+}
+
+static const TypeInfo rp2350_board_types[] = {
+    {
+        .name = MACHINE_TYPE_NAME("rp2350-touch-lcd-2"),
+        .parent = TYPE_RP2350_MACHINE,
+        .class_init = rp2350_board_class_init,
+        .class_data = &rp2350_boards[0],
+    }, {
+        .name = MACHINE_TYPE_NAME("rp2350-touch-lcd-3-5"),
+        .parent = TYPE_RP2350_MACHINE,
+        .class_init = rp2350_board_class_init,
+        .class_data = &rp2350_boards[1],
+    },
+};
+
 static void rp2350_fixture_register(void)
 {
     type_register_static(&rp2350_memory_iommu_type);
     type_register_static(&rp2350_fixture_type);
+    type_register_static_array(rp2350_board_types,
+                               ARRAY_SIZE(rp2350_board_types));
 }
 type_init(rp2350_fixture_register)
