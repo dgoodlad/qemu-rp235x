@@ -362,7 +362,8 @@ void icount_start_warp_timer(void)
     /* We want to use the earliest deadline from ALL vm_clocks */
     clock = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL_RT);
     deadline = qemu_clock_deadline_ns_all(QEMU_CLOCK_VIRTUAL,
-                                          ~QEMU_TIMER_ATTR_EXTERNAL);
+                                          ~(QEMU_TIMER_ATTR_EXTERNAL |
+                                            QEMU_TIMER_ATTR_SCHEDULER));
     if (deadline < 0) {
         if (!icount_sleep) {
             warn_report_once("icount sleep disabled and no active timers");

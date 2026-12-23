@@ -57,7 +57,10 @@ void rr_kick_vcpu_thread(CPUState *unused)
  * scheduled.
  *
  * The timer is removed if all vCPUs are idle and restarted again once
- * idleness is complete.
+ * idleness is complete. Until this thread removes it, another thread can
+ * already see every vCPU idle (this thread drops the BQL to run a vCPU, even
+ * one that halts at once), so the timer is a SCHEDULER timer: an idle warp
+ * must not advance the virtual clock to it.
  */
 
 static QEMUTimer *rr_kick_vcpu_timer;
@@ -91,8 +94,13 @@ static void rr_kick_thread(void *opaque)
 static void rr_start_kick_timer(void)
 {
     if (!rr_kick_vcpu_timer && CPU_NEXT(first_cpu)) {
-        rr_kick_vcpu_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL,
-                                           rr_kick_thread, NULL);
+        /*
+         * The kick is a SCHEDULER timer, so no idle warp targets it; it still
+         * limits icount budgets (QEMU_TIMER_ATTR_ALL).
+         */
+        rr_kick_vcpu_timer = timer_new_full(NULL, QEMU_CLOCK_VIRTUAL, SCALE_NS,
+                                            QEMU_TIMER_ATTR_SCHEDULER,
+                                            rr_kick_thread, NULL);
     }
     if (rr_kick_vcpu_timer && !timer_pending(rr_kick_vcpu_timer)) {
         timer_mod(rr_kick_vcpu_timer, rr_next_kick_time());

@@ -63,15 +63,20 @@ typedef enum {
  * The following attributes are available:
  *
  * QEMU_TIMER_ATTR_EXTERNAL: drives external subsystem
+ * QEMU_TIMER_ATTR_SCHEDULER: paces vCPU scheduling, not the guest
  * QEMU_TIMER_ATTR_ALL: mask for all existing attributes
  *
- * Timers with this attribute do not recorded in rr mode, therefore it could be
- * used for the subsystems that operate outside the guest core. Applicable only
- * with virtual clock type.
+ * Timers with the EXTERNAL attribute do not recorded in rr mode, therefore it
+ * could be used for the subsystems that operate outside the guest core.
+ * Applicable only with virtual clock type.
+ *
+ * A SCHEDULER timer is not a guest deadline: icount still ends an execution
+ * slice at it, but an idle warp never advances the virtual clock to it.
  */
 
-#define QEMU_TIMER_ATTR_EXTERNAL ((int)BIT(0))
-#define QEMU_TIMER_ATTR_ALL      0xffffffff
+#define QEMU_TIMER_ATTR_EXTERNAL  ((int)BIT(0))
+#define QEMU_TIMER_ATTR_SCHEDULER ((int)BIT(1))
+#define QEMU_TIMER_ATTR_ALL       0xffffffff
 
 typedef struct QEMUTimerList QEMUTimerList;
 
