@@ -1,7 +1,7 @@
 .. SPDX-License-Identifier: GPL-2.0-or-later
 
-Raspberry Pi RP2350 boards (``rp2350``, ``rp2350-touch-lcd-2``, ``rp2350-touch-lcd-3-5``)
-=========================================================================================
+Raspberry Pi RP2350 boards (``rp2350``, ``rp2350-pico2``, ``rp2350-touch-lcd-2``, ``rp2350-touch-lcd-3-5``)
+===========================================================================================================
 
 These machines model the Arm side of the Raspberry Pi RP2350 microcontroller
 and the parts on two Waveshare touch-screen boards. They run the unmodified
@@ -14,6 +14,10 @@ with ``-d unimp``.
 Machines
 --------
 
+``rp2350-pico2``
+  Raspberry Pi Pico 2: QFN-60 package and no parts on the pins. The LED is
+  GPIO25; read it as described in :doc:`/specs/rp2350-gpio`.
+
 ``rp2350-touch-lcd-2``
   Waveshare RP2350-Touch-LCD-2: QFN-60 package, CST816D touch controller and
   QMI8658C motion sensor on GPIO12/13, OV5640 camera control on GPIO22/23.
@@ -23,10 +27,8 @@ Machines
   with an FT6336U touch controller, OV5640, QMI8658C and ES8311 audio codec.
 
 ``rp2350``
-  The same machine with the board chosen by ``board=touch-lcd-2`` (default) or
-  ``board=touch-lcd-3-5``.
-
-There is no plain Pico 2 board yet.
+  The same machine with the board chosen by ``board=touch-lcd-2`` (default),
+  ``board=touch-lcd-3-5`` or ``board=pico2``.
 
 Supported devices
 -----------------

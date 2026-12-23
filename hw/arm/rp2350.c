@@ -1,5 +1,5 @@
 /*
- * RP2350 CPU/bus and partial ROM fixture, NOT a complete Pico 2 board model.
+ * RP2350 machines: the chip, and the parts of the boards that carry it.
  * SPDX-License-Identifier: GPL-2.0-or-later
  *
  * Register/attribution contracts: RP2350 datasheet release 8, sections
@@ -83,6 +83,17 @@ static const char *const rp2350_package_names[] = {
     [RP2350_QFN80] = "qfn80",
 };
 
+/* The I2C devices and camera a board connects to the chip. */
+typedef enum RP2350BoardParts {
+    RP2350_NO_PARTS,
+    /* CST816D/QMI8658C on GPIO12/13 plus a separate camera-peers bus on
+     * GPIO22/23 for the OV5640 SCCB. */
+    RP2350_TOUCH_LCD_2_PARTS,
+    /* One I2C1 bus on GPIO34/35 carries FT6336U touch, the OV5640 SCCB,
+     * QMI8658C and ES8311 (rp2350-i2c-peers board35). */
+    RP2350_TOUCH_LCD_3_5_PARTS,
+} RP2350BoardParts;
+
 /*
  * The supported boards. Each also names a machine, rp2350-<name>. Everything
  * not listed here is the chip and is the same on every board.
@@ -91,18 +102,15 @@ typedef struct RP2350Board {
     const char *name;           /* board= value */
     const char *desc;
     RP2350Package package;      /* Default for the package property */
-    /*
-     * true: one I2C1 bus on GPIO34/35 carries FT6336U touch, the OV5640
-     * SCCB, QMI8658C and ES8311 (rp2350-i2c-peers board35).
-     * false: CST816D/QMI8658C on GPIO12/13 plus a separate camera-peers bus
-     * on GPIO22/23 for the OV5640 SCCB.
-     */
-    bool shared_i2c;
+    RP2350BoardParts parts;
 } RP2350Board;
 
 static const RP2350Board rp2350_boards[] = {
-    { "touch-lcd-2", "Waveshare RP2350-Touch-LCD-2", RP2350_QFN60, false },
-    { "touch-lcd-3-5", "Waveshare RP2350-Touch-LCD-3.5", RP2350_QFN80, true },
+    { "touch-lcd-2", "Waveshare RP2350-Touch-LCD-2", RP2350_QFN60,
+      RP2350_TOUCH_LCD_2_PARTS },
+    { "touch-lcd-3-5", "Waveshare RP2350-Touch-LCD-3.5", RP2350_QFN80,
+      RP2350_TOUCH_LCD_3_5_PARTS },
+    { "pico2", "Raspberry Pi Pico 2", RP2350_QFN60, RP2350_NO_PARTS },
 };
 
 /*
@@ -2503,6 +2511,10 @@ static void rp2350_fixture_init(MachineState *machine)
         error_report("camera-dvp-source excludes the digital-inputs bypass");
         exit(EXIT_FAILURE);
     }
+    if (strcmp(s->dvp_source, "off") && s->board->parts == RP2350_NO_PARTS) {
+        error_report("camera-dvp-source needs a board with a camera");
+        exit(EXIT_FAILURE);
+    }
     if (!strcmp(s->dvp_source, "off") && *s->dvp_file) {
         error_report("camera-dvp-file requires camera-dvp-source=raw");
         exit(EXIT_FAILURE);
@@ -2725,17 +2737,21 @@ static void rp2350_fixture_init(MachineState *machine)
                 qdev_get_gpio_in_named(s->i2c[i], "line-in", line));
         }
     }
-    DeviceState *peers = qdev_new("rp2350-i2c-peers");
+    DeviceState *camera = NULL;
 
-    object_property_add_child(OBJECT(s), "i2c-peers", OBJECT(peers));
-    qdev_prop_set_bit(peers, "board35", s->board->shared_i2c);
-    object_property_set_link(OBJECT(peers), "pads", OBJECT(s->bank0_pads),
-                             &error_fatal);
-    sysbus_realize_and_unref(SYS_BUS_DEVICE(peers), &error_fatal);
-    /* The 3.5-inch board shares one bus between touch and camera SCCB. */
-    DeviceState *camera = peers;
+    if (s->board->parts != RP2350_NO_PARTS) {
+        DeviceState *peers = qdev_new("rp2350-i2c-peers");
 
-    if (!s->board->shared_i2c) {
+        object_property_add_child(OBJECT(s), "i2c-peers", OBJECT(peers));
+        qdev_prop_set_bit(peers, "board35",
+                          s->board->parts == RP2350_TOUCH_LCD_3_5_PARTS);
+        object_property_set_link(OBJECT(peers), "pads", OBJECT(s->bank0_pads),
+                                 &error_fatal);
+        sysbus_realize_and_unref(SYS_BUS_DEVICE(peers), &error_fatal);
+        /* The 3.5-inch board shares one bus between touch and camera SCCB. */
+        camera = peers;
+    }
+    if (s->board->parts == RP2350_TOUCH_LCD_2_PARTS) {
         camera = qdev_new("rp2350-i2c-peers");
         object_property_add_child(OBJECT(s), "camera-peers", OBJECT(camera));
         qdev_prop_set_bit(camera, "camera", true);
@@ -2795,11 +2811,13 @@ static void rp2350_fixture_init(MachineState *machine)
     sysbus_mmio_map(SYS_BUS_DEVICE(pwm), 0, 0x400a8000);
     qdev_connect_gpio_out_named(resets, "reset", 18,
                                 qdev_get_gpio_in_named(pwm, "reset", 0));
-    /* Running-configuration operand only; no camera waveform subscription. */
-    qdev_connect_gpio_out_named(pwm, "config-valid", 11,
-        qdev_get_gpio_in_named(camera, "xclk-config-valid", 0));
-    qemu_set_irq(qdev_get_gpio_in_named(camera, "xclk-config-valid", 0),
-                 rp2350_pwm_config_valid(pwm, 11));
+    if (camera) {
+        /* Running-configuration operand only; no camera waveform subscription. */
+        qdev_connect_gpio_out_named(pwm, "config-valid", 11,
+            qdev_get_gpio_in_named(camera, "xclk-config-valid", 0));
+        qemu_set_irq(qdev_get_gpio_in_named(camera, "xclk-config-valid", 0),
+                     rp2350_pwm_config_valid(pwm, 11));
+    }
     for (i = 0; i < 24; i++) {
         qdev_connect_gpio_out_named(s->bank0, "pwm-edge-demand", i,
             qdev_get_gpio_in_named(pwm, "edge-demand", i));
@@ -3233,7 +3251,7 @@ static void rp2350_set_board(Object *obj, const char *value, Error **errp)
         }
     }
     if (!board) {
-        error_setg(errp, "board must be touch-lcd-2 or touch-lcd-3-5");
+        error_setg(errp, "board must be pico2, touch-lcd-2 or touch-lcd-3-5");
         return;
     }
     if (named && board != named) {
@@ -3731,7 +3749,7 @@ static void rp2350_fixture_class_init(ObjectClass *oc, const void *data)
         "touch-lcd-2 (default): QFN-60 package, CST816D/QMI8658C on GPIO12/13 "
         "and OV5640 SCCB on GPIO22/23. touch-lcd-3-5: QFN-80 package and one "
         "GPIO34/35 bus with FT6336U, OV5640, QMI8658C and ES8311. The panel "
-        "receiver is a separate -device");
+        "receiver is a separate -device. pico2: QFN-60 package and no parts");
     object_class_property_add_str(oc, "package", rp2350_get_package,
                                   rp2350_set_package);
     object_class_property_set_description(oc, "package",
@@ -3819,6 +3837,11 @@ static const TypeInfo rp2350_board_types[] = {
         .parent = TYPE_RP2350_MACHINE,
         .class_init = rp2350_board_class_init,
         .class_data = &rp2350_boards[1],
+    }, {
+        .name = MACHINE_TYPE_NAME("rp2350-pico2"),
+        .parent = TYPE_RP2350_MACHINE,
+        .class_init = rp2350_board_class_init,
+        .class_data = &rp2350_boards[2],
     },
 };
 

@@ -57,7 +57,7 @@ static void test_board_properties(void)
 {
     static const struct {
         const char *machine, *type, *board, *package, *profile;
-        bool camera_peers;
+        bool camera_peers, no_parts;
     } cases[] = {
         { "rp2350", "rp2350-machine",
           "touch-lcd-2", "qfn60", "a4-control", true },
@@ -76,6 +76,10 @@ static void test_board_properties(void)
         { "rp2350-touch-lcd-3-5,board=touch-lcd-3-5,package=qfn60",
           "rp2350-touch-lcd-3-5-machine", "touch-lcd-3-5", "qfn60",
           "a4-control", false },
+        { "rp2350-pico2", "rp2350-pico2-machine",
+          "pico2", "qfn60", "a4-control", false, true },
+        { "rp2350,board=pico2", "rp2350-machine",
+          "pico2", "qfn60", "a4-control", false, true },
     };
 
     for (unsigned i = 0; i < ARRAY_SIZE(cases); i++) {
@@ -93,6 +97,8 @@ static void test_board_properties(void)
         g_assert_cmpstr(profile, ==, cases[i].profile);
         g_assert_cmpint(qom_exists(s, "/machine/camera-peers"), ==,
                         cases[i].camera_peers);
+        g_assert_cmpint(qom_exists(s, "/machine/i2c-peers"), ==,
+                        !cases[i].no_parts);
         release_reset(s, 21); /* SYSINFO */
         g_assert_cmphex(qtest_readl(s, SYSINFO + 4), ==,
                         !strcmp(cases[i].package, "qfn60"));
@@ -131,10 +137,18 @@ static void test_board_refusals(void)
         "-machine rp2350-touch-lcd-2,board=touch-lcd-3-5");
     g_autofree char *package = refusal(
         "-machine rp2350,package=qfn100");
+    g_autofree char *board = refusal("-machine rp2350,board=pico");
+    g_autofree char *camera = refusal(
+        "-machine rp2350-pico2,camera-dvp-source=pattern "
+        "-accel tcg,thread=single -icount shift=3");
 
     g_assert_nonnull(strstr(fixed, "machine rp2350-touch-lcd-2-machine is "
                                    "fixed to board touch-lcd-2"));
     g_assert_nonnull(strstr(package, "package must be qfn60 or qfn80"));
+    g_assert_nonnull(strstr(board, "board must be pico2, touch-lcd-2 or "
+                                   "touch-lcd-3-5"));
+    g_assert_nonnull(strstr(camera, "camera-dvp-source needs a board with a "
+                                    "camera"));
 }
 
 /*
