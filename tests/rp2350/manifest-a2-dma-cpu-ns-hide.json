@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "94": "0x11114400"
+  },
+  "cases": {
+    "94": {
+      "id": "D04-actual-NSP-CPU-MPU-address-confidentiality",
+      "source": "Release8 Table1298 NS_HIDE_ADDR returns zero address bits to NS reads; Tables1299-1300 separate address fields from retained LAR flags. Actual NSP CPU reads via86 BLXNS/context; distinct from85 DMA-origin. SP updates addresses/P while hidden and retains full SP readback",
+      "timeout_seconds": 20,
+      "capture_memory_on_failure": true,
+      "terminal_pcs": [536872330, 536872332],
+      "cores": [
+        [1129270608, 0, 94, 324508639, 8, 8, 0, 255, 8, 536897536, 536897699, 0, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 94, 324508639, 8, 8, 0, 255, 8, 536898560, 536898723, 0, 0, 0, 0, 0, 0, 610839776]
+      ],
+      "memory_observations": [
+        {
+          "address": 536880128,
+          "words": [0, 0, 537329664, 536895488, 0, 0, 0, 0, 537329664, 536895649, 0, 0, 0, 0, 537329664, 0, 0, 0, 0, 0, 537329664, 1, 0, 0, 0, 0, 537329664, 0, 0, 0, 0, 0, 537329664, 3, 0, 0, 0, 0, 537329664, 536897536, 0, 0, 0, 0, 537329664, 536897699, 0, 0]
+        },
+        {
+          "address": 536880640,
+          "words": [0, 0, 537325568, 536896512, 0, 0, 0, 0, 537325568, 536896673, 0, 0, 0, 0, 537325568, 0, 0, 0, 0, 0, 537325568, 1, 0, 0, 0, 0, 537325568, 0, 0, 0, 0, 0, 537325568, 3, 0, 0, 0, 0, 537325568, 536898560, 0, 0, 0, 0, 537325568, 536898723, 0, 0]
+        }
+      ]
+    }
+  }
+}

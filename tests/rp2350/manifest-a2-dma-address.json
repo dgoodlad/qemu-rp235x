@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "70": "0x11114400"
+  },
+  "cases": {
+    "70": {
+      "id": "D01-aligned-width-independent-address-modes-and-byte-swap",
+      "source": "Release8 12.6.2.1/12.6.2.1.1,12.6.2.2.1 and Table1259: aligned 1/2/4B; each read/write encoding00/01/10/11 gives fixed/+1/+2/-1 transfer-size steps; BSWAP reverses bytes within an element and is identity for byte size; finite MODE0 completion includes all in-flight transfers. No fixed beat, error address, unaligned or reset-retirement interpretation",
+      "timeout_seconds": 20,
+      "terminal_pcs": [536872244, 536872246],
+      "cores": [
+        [1129270608, 0, 70, 324508639, 96, 12288, 12288, 536887304, 536891400, 25035001, 4, 2240582554, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 70, 324508639, 96, 12288, 12288, 536887560, 536891656, 25157881, 4, 3032203977, 0, 0, 0, 0, 0, 610839776]
+      ],
+      "memory_observations": [
+        {
+          "address": 536879104,
+          "words": [95, 4, 3, 3, 1, 536887328, 536891424, 6]
+        },
+        {
+          "address": 536879360,
+          "words": [95, 4, 3, 3, 1, 536887584, 536891680, 6]
+        }
+      ]
+    }
+  }
+}

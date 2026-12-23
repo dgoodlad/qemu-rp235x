@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "91": "0x11114400"
+  },
+  "cases": {
+    "91": {
+      "id": "D03-D04-actual-NS-CPU-raw-INTR-filtering-r2",
+      "source": "Release8 12.6.6.2 explicitly says INTR uses bus access level independently of IRQ security: higherchannel bits read0, W1C affects only channels at/below caller.12.6.6 totalordersSP>SU>NSP>NSU. Four actual singleword DMA copies generate completion rawflags; CPU probes use unchanged86BLXNS with recordedNSCONTROL-IPSR-SP",
+      "timeout_seconds": 20,
+      "capture_memory_on_failure": true,
+      "terminal_pcs": [536873314, 536873316],
+      "diagnostic_memory": [
+        {
+          "address": 536881152,
+          "word_count": 37
+        },
+        {
+          "address": 536881408,
+          "word_count": 37
+        }
+      ],
+      "cores": [
+        [1129270608, 0, 91, 324508639, 7, 7, 0, 127, 7, 12, 4, 967728620, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 91, 324508639, 7, 7, 0, 127, 7, 3072, 4, 967794157, 0, 0, 0, 0, 0, 610839776]
+      ],
+      "memory_observations": [
+        {
+          "address": 536880128,
+          "words": [0, 0, 537329664, 3, 0, 0, 1, 0, 537329664, 1, 0, 0, 1, 0, 537329664, 0, 0, 0, 0, 0, 537329664, 2, 0, 0, 0, 0, 537329664, 0, 0, 0, 1, 0, 537329664, 0, 0, 0, 0, 0, 537329664, 0, 0, 0]
+        },
+        {
+          "address": 536880640,
+          "words": [0, 0, 537325568, 768, 0, 0, 1, 0, 537325568, 256, 0, 0, 1, 0, 537325568, 0, 0, 0, 0, 0, 537325568, 512, 0, 0, 0, 0, 537325568, 0, 0, 0, 1, 0, 537325568, 0, 0, 0, 0, 0, 537325568, 0, 0, 0]
+        }
+      ]
+    }
+  }
+}

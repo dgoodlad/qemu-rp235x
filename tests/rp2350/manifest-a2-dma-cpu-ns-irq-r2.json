@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "90": "0x11114400"
+  },
+  "cases": {
+    "90": {
+      "id": "D03-D04-actual-NS-CPU-IRQ-bank-admission-r2",
+      "source": "Release8 section12.6.6.2 and Table1275 explicitly mask INTS above-bank status and require below-bank bus accesses to fault without DMA effect. Table1274 forces INTS until INTF is cleared; above-bank INTF storage/readback remains unspecified by this contract. Actual BLXNS NS Thread context and guarded precise BusFault recovery retained. No channel-SECCFG write inference",
+      "timeout_seconds": 20,
+      "capture_memory_on_failure": true,
+      "terminal_pcs": [536873364, 536873366],
+      "cores": [
+        [1129270608, 0, 90, 324508639, 12, 8, 4, 4095, 12, 3, 1, 4, 4, 5, 0, 0, 1342178344, 610839776],
+        [1129270608, 1, 90, 324508639, 12, 8, 4, 4095, 12, 768, 256, 1024, 4, 5, 0, 0, 1342178344, 610839776]
+      ],
+      "memory_observations": [
+        {
+          "address": 536880128,
+          "words": [0, 0, 537329664, 0, 0, 0, 0, 0, 537329664, 0, 0, 0, 0, 0, 537329664, 3, 0, 0, 0, 0, 537329664, 3, 0, 0, 1, 0, 537329664, 0, 0, 0, 1, 0, 537329664, 0, 0, 0, 1, 0, 537329664, 1, 0, 0, 1, 0, 537329664, 1, 0, 0, 1, 0, 537329664, 1829824851, 33280, 1342178328, 1, 0, 537329664, 0, 33280, 1342178328, 0, 0, 537329664, 1829824851, 33280, 1342178344, 0, 0, 537329664, 0, 33280, 1342178344]
+        },
+        {
+          "address": 536880640,
+          "words": [0, 0, 537325568, 0, 0, 0, 0, 0, 537325568, 0, 0, 0, 0, 0, 537325568, 768, 0, 0, 0, 0, 537325568, 768, 0, 0, 1, 0, 537325568, 0, 0, 0, 1, 0, 537325568, 0, 0, 0, 1, 0, 537325568, 256, 0, 0, 1, 0, 537325568, 256, 0, 0, 1, 0, 537325568, 1829824851, 33280, 1342178328, 1, 0, 537325568, 0, 33280, 1342178328, 0, 0, 537325568, 1829824851, 33280, 1342178344, 0, 0, 537325568, 0, 33280, 1342178344]
+        }
+      ]
+    }
+  }
+}

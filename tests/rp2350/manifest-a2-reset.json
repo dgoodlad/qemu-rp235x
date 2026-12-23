@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "67": "0x11114400"
+  },
+  "cases": {
+    "67": {
+      "id": "D05-actual-pending-dma-block-reset-and-restart",
+      "source": "Release8 7.5 RESET/RESET_DONE DMA bit2;12.6 channel Tables1256–1259 reset addresses/count/control0; interrupt Tables1272–1275 reset0; pacing Table1285 reset0;10.7.1/Table1292 resets SP and LOCK0. Independent literals require both channels observed0<count<512/BUSY1 before actual shared DMA reset, partial allowed-drain data, exact reset-state/retained SRAM, finite stability and full repaired copy",
+      "timeout_seconds": 10,
+      "terminal_pcs": [536872228, 536872230],
+      "cores": [
+        [1129270608, 0, 67, 324508639, 1, 1, 0, 3, 0, 0, 833357321, 0, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 67, 324508639, 1, 1, 0, 3, 0, 0, 833357578, 0, 0, 0, 0, 0, 0, 610839776]
+      ]
+    }
+  }
+}

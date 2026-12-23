@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "92": "0x11114400"
+  },
+  "cases": {
+    "92": {
+      "id": "D03-actual-NS-CPU-pacing-TIMER-register-admission",
+      "source": "Release8 12.6.8.1 expressly defines minimum bus security for timer configuration and faults below it; Table1297 defines timersecurityfields separately from channelTREQ visibility. Table1285 X/Yregister; X0 throughout. Actual NSCPU BLXNS/context and guarded precise fault pattern from86/90. No requestdelivery/channelpacing/timing credit",
+      "timeout_seconds": 20,
+      "capture_memory_on_failure": true,
+      "terminal_pcs": [536873080, 536873082],
+      "cores": [
+        [1129270608, 0, 92, 324508639, 8, 4, 4, 255, 8, 915, 6921, 4871, 4, 5, 0, 0, 1342178376, 610839776],
+        [1129270608, 1, 92, 324508639, 8, 4, 4, 255, 8, 915, 6953, 4903, 4, 5, 0, 0, 1342178376, 610839776]
+      ],
+      "memory_observations": [
+        {
+          "address": 536880128,
+          "words": [0, 0, 537329664, 0, 0, 0, 0, 0, 537329664, 4871, 0, 0, 1, 0, 537329664, 0, 0, 0, 1, 0, 537329664, 6921, 0, 0, 1, 0, 537329664, 1829824851, 33280, 1342178372, 1, 0, 537329664, 0, 33280, 1342178372, 0, 0, 537329664, 1829824851, 33280, 1342178376, 0, 0, 537329664, 0, 33280, 1342178376]
+        },
+        {
+          "address": 536880640,
+          "words": [0, 0, 537325568, 0, 0, 0, 0, 0, 537325568, 4903, 0, 0, 1, 0, 537325568, 0, 0, 0, 1, 0, 537325568, 6953, 0, 0, 1, 0, 537325568, 1829824851, 33280, 1342178372, 1, 0, 537325568, 0, 33280, 1342178372, 0, 0, 537325568, 1829824851, 33280, 1342178376, 0, 0, 537325568, 0, 33280, 1342178376]
+        }
+      ]
+    }
+  }
+}

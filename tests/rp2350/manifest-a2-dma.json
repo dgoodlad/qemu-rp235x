@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "39": "0x11114400",
+    "40": "0x11114400",
+    "41": "0x11114400",
+    "42": "0x11114400"
+  },
+  "cases": {
+    "39": {
+      "id": "B03-actual-dma-nsu-copy-and-bus-denials",
+      "source": "Independent field arithmetic: words13579bdf+core/2468ace0+core, transferred count0, SECCFG automatic LOCK4; control007e0059|(core<<13), read-errorc0000000 and write-errora0000000; retained BOOTRAM51a7c03d+core and CPU source. Actual DMA engine, not qtest master probe; same strict literals as A4 default, not timing qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 39, 324508639, 324508639, 610839776, 0, 4, 3229483097, 2692612185, 1369948221, 324508639, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 39, 324508639, 324508640, 610839777, 0, 4, 3229491289, 2692620377, 1369948222, 324508640, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "40": {
+      "id": "S03-real-nonsecure-dma-delegation-and-register-denial",
+      "source": "Independent NS delegation/autoLOCK/SP address-hide arithmetic and exact BusFault5/CFSR8200/validBFAR; real NSU channel2/3 transfer and preserved SP channel0/1 canaries; same strict default literals",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 40, 324508639, 0, 1, 4, 0, 7, 1369948221, 2438643773, 7, 1, 5, 33280, 0, 1342177280, 610839776],
+        [1129270608, 1, 40, 324508639, 0, 1, 4, 0, 7, 1369948222, 2438643774, 7, 1, 5, 33280, 0, 1342177344, 610839776]
+      ]
+    },
+    "41": {
+      "id": "B03-timer-paced-su-dma-and-sp-timer-denial",
+      "source": "Independent SU fraction100/101 readback/copy/control arithmetic,SECCFG6 and two SP timer faults; physical timing/phase excluded; same strict default literals",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 41, 324508639, 0, 6553701, 833209726, 2372056071, 0, 6, 0, 6553701, 2, 5, 33280, 0, 1342178376, 610839776],
+        [1129270608, 1, 41, 324508639, 0, 6553701, 833209727, 2372056072, 0, 6, 0, 6553701, 2, 5, 33280, 0, 1342178380, 610839776]
+      ]
+    },
+    "42": {
+      "id": "D03-real-dma-completion-nvic-and-rearm",
+      "source": "Independent asymmetric copied words/control/self-chain, two actual IPSR/status/ack sequences through all4DMA IRQs, finalownINTR0 and count0; same strict default literals, no interrupt latency",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 42, 324508639, 762419907, 3057141217, 2, 1, 28, 0, 0, 8257625, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 42, 324508639, 762419908, 3057141218, 2, 2, 29, 0, 0, 8265817, 0, 0, 0, 0, 0, 610839776]
+      ]
+    }
+  }
+}

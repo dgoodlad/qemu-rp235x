@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "87": "0x11114400"
+  },
+  "cases": {
+    "87": {
+      "id": "D04-actual-NS-CPU-privileged-only-MPU-interface",
+      "source": "Release8 12.6.6.3: MPU_CTRL/BAR/LAR SU/NSU accesses return bus fault and have no other effect. Tables1298-1300 permit privileged reads of NS-region addresses with HIDE0. Actual BLXNS NS Thread context and guarded precise BusFault recovery retained from86. No NSP channel-SECCFG write, Secure-region NS read or forbidden NSP MPU write response oracle",
+      "timeout_seconds": 20,
+      "capture_memory_on_failure": true,
+      "terminal_pcs": [536872846, 536872848],
+      "cores": [
+        [1129270608, 0, 87, 324508639, 9, 3, 6, 511, 9, 6, 536895488, 536895649, 6, 5, 0, 0, 1342178568, 610839776],
+        [1129270608, 1, 87, 324508639, 9, 3, 6, 511, 9, 6, 536896512, 536896673, 6, 5, 0, 0, 1342178576, 610839776]
+      ],
+      "memory_observations": [
+        {
+          "address": 536880128,
+          "words": [0, 0, 537329664, 6, 0, 0, 0, 0, 537329664, 536895488, 0, 0, 0, 0, 537329664, 536895649, 0, 0, 1, 0, 537329664, 1829824851, 33280, 1342178560, 1, 0, 537329664, 0, 33280, 1342178560, 1, 0, 537329664, 1829824851, 33280, 1342178564, 1, 0, 537329664, 0, 33280, 1342178564, 1, 0, 537329664, 1829824851, 33280, 1342178568, 1, 0, 537329664, 0, 33280, 1342178568]
+        },
+        {
+          "address": 536880640,
+          "words": [0, 0, 537325568, 6, 0, 0, 0, 0, 537325568, 536896512, 0, 0, 0, 0, 537325568, 536896673, 0, 0, 1, 0, 537325568, 1829824851, 33280, 1342178560, 1, 0, 537325568, 0, 33280, 1342178560, 1, 0, 537325568, 1829824851, 33280, 1342178572, 1, 0, 537325568, 0, 33280, 1342178572, 1, 0, 537325568, 1829824851, 33280, 1342178576, 1, 0, 537325568, 0, 33280, 1342178576]
+        }
+      ]
+    }
+  }
+}

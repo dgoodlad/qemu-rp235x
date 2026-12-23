@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "93": "0x11114400"
+  },
+  "cases": {
+    "93": {
+      "id": "D04-actual-NS-CPU-MPU-P-delegation",
+      "source": "Release8 12.6.6.3/Table1300: NSP may change NS region P; SU/NSU MPU accesses fault without other effect. Distinct CPU BLXNS origin, not84 DMA-origin configuration nor87 NSP read/NSU denial alone. Actual channel transfers observe delegated policy between completed transfers",
+      "timeout_seconds": 20,
+      "capture_memory_on_failure": true,
+      "terminal_pcs": [536873342, 536873344],
+      "cores": [
+        [1129270608, 0, 93, 324508639, 6, 3, 1, 63, 13, 3009189857, 536895489, 4, 2, 5, 0, 0, 1342178568, 610839776],
+        [1129270608, 1, 93, 324508639, 6, 3, 1, 63, 13, 3009255392, 536896513, 4, 2, 5, 0, 0, 1342178576, 610839776]
+      ],
+      "memory_observations": [
+        {
+          "address": 536880128,
+          "words": [0, 0, 537329664, 0, 0, 0, 0, 0, 537329664, 536895491, 0, 0, 1, 0, 537329664, 0, 33280, 1342178568, 1, 0, 537329664, 1829824851, 33280, 1342178568, 0, 0, 537329664, 0, 0, 0, 0, 0, 537329664, 536895489, 0, 0]
+        },
+        {
+          "address": 536880640,
+          "words": [0, 0, 537325568, 0, 0, 0, 0, 0, 537325568, 536896515, 0, 0, 1, 0, 537325568, 0, 33280, 1342178576, 1, 0, 537325568, 1829824851, 33280, 1342178576, 0, 0, 537325568, 0, 0, 0, 0, 0, 537325568, 536896513, 0, 0]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "82": "0x11114400"
+  },
+  "cases": {
+    "82": {
+      "id": "D04-DMA-origin-all-channel-aliases-lock-reset",
+      "source": "Release8Tables1253/1292and12.6.2.2/12.6.3:16aliaslocationsmapfourregisters;failedlowerwritecannotLOCK;successfulwriteincludingaliasesautoLOCK;lockedSECCFGread-onlyuntilDMAblockreset;disabledchannelignorestriggers;COUNTreadlive/DBG_TCRreload",
+      "timeout_seconds": 20,
+      "terminal_pcs": [536872400, 536872402],
+      "cores": [
+        [1129270608, 0, 82, 324508639, 16, 32, 0, 16, 4, 7, 536887484, 17, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 82, 324508639, 16, 32, 0, 16, 4, 7, 536888508, 17, 0, 0, 0, 0, 0, 610839776]
+      ]
+    }
+  }
+}

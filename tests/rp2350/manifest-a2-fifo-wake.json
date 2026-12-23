@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "69": "0x11114400"
+  },
+  "cases": {
+    "69": {
+      "id": "B02-disabled-secure-fifo-irq-sevonpend-wfe-both-directions",
+      "source": "Release8 3.1.5 four-entry per-direction Secure/NS FIFOs and VLD/RDY;3.2/Table95 IRQ25 Secure and27 NS;3.3 sticky cross-core events;SCR Table210 SEVONPEND=bit4 makes disabled-interrupt pending transitions produce WFE events. No WFI/handler/deep-sleep/time oracle or implicit SEV doorbell",
+      "timeout_seconds": 10,
+      "terminal_pcs": [536871834, 536871836],
+      "cores": [
+        [1129270608, 0, 69, 324508639, 1791171047, 2, 3, 33554432, 2, 0, 16, 1, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 69, 324508639, 2443510551, 2, 3, 33554432, 2, 0, 16, 1, 0, 0, 0, 0, 0, 610839776]
+      ],
+      "memory_observations": [
+        {
+          "address": 536879104,
+          "words": [0, 1, 16, 0, 0, 2, 0, 3, 33554432, 1791171047, 2, 0, 16, 0, 0, 2]
+        },
+        {
+          "address": 536879360,
+          "words": [1, 3, 16, 0, 0, 2, 0, 3, 33554432, 2443510551, 2, 0, 16, 0, 0, 4]
+        }
+      ]
+    }
+  }
+}

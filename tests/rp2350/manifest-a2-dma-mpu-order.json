@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "88": "0x11114400"
+  },
+  "cases": {
+    "88": {
+      "id": "D04-actual-DMA-MPU-SU-over-NSP-total-order",
+      "source": "Release8 12.6.6 explicitly total-orders SP>SU>NSP>NSU;12.6.6.3 compares originating channel security with region minimum and classifies read/write bus errors. SU admits NSP-minimum addresses despite unprivileged P; NSP cannot access SU-minimum addresses despite privileged P. Tables1299/1300 define one32B enabled region. No forbidden NSP configuration-write or Secure-region NS-read response oracle",
+      "timeout_seconds": 20,
+      "terminal_pcs": [536872818, 536872820],
+      "cores": [
+        [1129270608, 0, 88, 324508639, 12, 10, 1, 1, 12, 2, 3, 1, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 88, 324508639, 12, 10, 1, 1, 12, 2, 3, 1, 0, 0, 0, 0, 0, 610839776]
+      ],
+      "memory_observations": [
+        {
+          "address": 536899584,
+          "words": [2211466148, 966875625, 2211598254, 967524855, 2211726248, 968182269, 2474747842, 1829824859, 2211994556, 968456657, 2212126598, 964911583]
+        },
+        {
+          "address": 536900608,
+          "words": [2211531685, 966810088, 2211663791, 967459318, 2211791785, 968116732, 2474747842, 1829824859, 2212060093, 968391120, 2212192135, 964846046]
+        }
+      ]
+    }
+  }
+}

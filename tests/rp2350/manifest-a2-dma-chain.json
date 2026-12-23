@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "75": "0x11114400"
+  },
+  "cases": {
+    "75": {
+      "id": "D02-C1-ordered-chain-admission-reload-and-enable",
+      "source": "Release8 12.6.3.1-2 chain trigger reloads target count, ignores disabled target, self CHAIN_TO disables chaining;12.6.6-12.6.6.1 total orderSP>SU>NSP>NSU,lower-to-higher chain forbidden,SECCFG autolock;12.6.2.2.1 MODE0 completion includes inflighttransfers;Table1259 selectedreadring16",
+      "timeout_seconds": 20,
+      "terminal_pcs": [536872980, 536872982],
+      "cores": [
+        [1129270608, 0, 75, 324508639, 20, 40, 24, 16, 536887308, 536899596, 0, 2680865814, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 75, 324508639, 20, 40, 24, 16, 536888332, 536900620, 0, 2697774874, 0, 0, 0, 0, 0, 610839776]
+      ],
+      "memory_observations": [
+        {
+          "address": 536879104,
+          "words": [19, 3, 3, 1, 3, 7, 2, 536887308, 536891440, 536895500, 536899596, 8314969]
+        },
+        {
+          "address": 536879360,
+          "words": [19, 3, 3, 1, 11, 15, 2, 536888332, 536892464, 536896524, 536900620, 8380505]
+        }
+      ]
+    }
+  }
+}

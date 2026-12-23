@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "71": "0x11114400"
+  },
+  "cases": {
+    "71": {
+      "id": "D01-D04-static-aligned-mpu-boundaries-priority-and-default",
+      "source": "Release8 12.6.2.1.1 aligned1/2/4B and lowest-address checks;12.6.6.3 inclusive32B granules/lowest-number priority/unmatched default and rejected transfer before system bus;12.6.7.1 error type/IRQ/W1C;12.6.7.2 BUSY0 flush before error recovery;Tables1298-1300 defined MPU fields. No exact error pointer/count, fixed beat, unaligned data, pending reset or delay-based retirement inference",
+      "timeout_seconds": 20,
+      "terminal_pcs": [536872538, 536872540],
+      "cores": [
+        [1129270608, 0, 71, 324508639, 36, 18, 18, 536887332, 536891524, 8257625, 4, 3401561257, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 71, 324508639, 36, 18, 18, 536887588, 536891780, 8380505, 4, 4294240734, 0, 0, 0, 0, 0, 610839776]
+      ],
+      "memory_observations": [
+        {
+          "address": 536879104,
+          "words": [35, 4, 1, 5, 536887328, 536891520, 0, 8257625, 1, 0, 9, 9]
+        },
+        {
+          "address": 536879360,
+          "words": [35, 4, 1, 5, 536887584, 536891776, 0, 8380505, 32768, 0, 9, 9]
+        }
+      ]
+    }
+  }
+}

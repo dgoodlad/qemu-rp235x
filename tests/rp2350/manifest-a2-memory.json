@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "12": "0x11114400",
+    "13": "0x11114400",
+    "14": "0x11114400",
+    "21": "0x11114400",
+    "27": "0x11114400"
+  },
+  "cases": {
+    "12": {
+      "id": "S03-bootram-nonsecure-read-denied",
+      "source": "Release8 4.3 hardwired Secure-only BOOTRAM; Armv8-M BFHFNMINS0/precise valid BusFault; independent literal canary and fault contract, not QEMU-derived",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 12, 324508639, 0, 1369948221, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 1074659328, 610839776],
+        [1129270608, 1, 12, 324508639, 0, 1369948221, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 1074659328, 610839776]
+      ]
+    },
+    "13": {
+      "id": "S03-bootram-nonsecure-write-denied",
+      "source": "Release8 4.3 hardwired Secure-only BOOTRAM; real denied NS store and independently reread Secure canary; exact fault contract",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 13, 324508639, 0, 1369948221, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 1074659328, 610839776],
+        [1129270608, 1, 13, 324508639, 0, 1369948221, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 1074659328, 610839776]
+      ]
+    },
+    "14": {
+      "id": "S01-bootram-physical-fetch-disconnected",
+      "source": "Release8 4.3 BOOTRAM no processor instruction port regardless of MPU; real4770205a data/control and exact IBUSERR100 contract",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 14, 324508639, 1198530650, 0, 0, 0, 0, 0, 0, 0, 1, 5, 256, 0, 0, 610839776],
+        [1129270608, 1, 14, 324508639, 1198530650, 0, 0, 0, 0, 0, 0, 0, 1, 5, 256, 0, 0, 610839776]
+      ]
+    },
+    "21": {
+      "id": "S03-powman-nonsecure-write-hardwired-denial",
+      "source": "Release8 12.10.1 POWMAN_TIMER_NONSEC_WRITE excludes other registers regardless ACCESSCTRL NSP; independent distinct scratch/address/alias arithmetic and4-fault contract",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 21, 324508639, 0, 1369948221, 0, 0, 0, 0, 0, 0, 4, 5, 33280, 0, 1074802864, 610839776],
+        [1129270608, 1, 21, 324508639, 0, 1369948222, 0, 0, 0, 0, 0, 0, 4, 5, 33280, 0, 1074802908, 610839776]
+      ]
+    },
+    "27": {
+      "id": "B03-usb-dpram-fetch-denial",
+      "source": "Release8 12.7.1.1.3 system-data-only USB DPRAM4KiB, no instruction port regardless MPU/policy; independent per-core4770205a data/exact fetch PC/IBUSERR100",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 27, 324508639, 1198530650, 0, 0, 0, 0, 0, 0, 0, 1, 5, 256, 0, 0, 610839776],
+        [1129270608, 1, 27, 324508639, 1198530650, 0, 0, 0, 0, 0, 0, 0, 1, 5, 256, 0, 0, 610839776]
+      ]
+    }
+  }
+}

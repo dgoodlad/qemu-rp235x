@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "77": "0x11114400"
+  },
+  "cases": {
+    "77": {
+      "id": "D02-R2-remaining-ring-field-boundaries-and-high-bits",
+      "source": "Release8 Table1259 RING_SIZE low-n-bit selected pointer wrap, RING_SEL, INCR/REV strides;12.6.2.1.1 alignedbusaccesses;12.6.2.2.1 finiteMODE0 completion includesinflight",
+      "timeout_seconds": 20,
+      "terminal_pcs": [536872440, 536872442],
+      "cores": [
+        [1129270608, 0, 77, 324508639, 28, 15, 1, 3, 536887308, 536936468, 8265625, 2003834884, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 77, 324508639, 28, 15, 1, 3, 536888332, 537067540, 8388505, 2020743944, 0, 0, 0, 0, 0, 610839776]
+      ]
+    }
+  }
+}

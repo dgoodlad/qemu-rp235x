@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "silicon_profile": "a2",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "fd6104450fa8f55c11c0c9b54dbc69a27537130f",
+  "rom_sha256": "196c503fbb17b2ad21a1f496574786af698f9376af9a5f79e5e75293c9e12191",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "83": "0x11114400"
+  },
+  "cases": {
+    "83": {
+      "id": "D04-actual-SU-channel-private-public-security",
+      "source": "Release8 12.6.6.1:SP>SU>NSP>NSU channelregisteraccess;SECCFGreadsallowedregardlesslevel;unprivilegedSECCFGwritebusfault. NoNSPwriteoracle. ExistingCortexM33guardedpreciseBusFaultcontractCFSR8200/BFARvalid,Thumb16PCandoperandchecks",
+      "timeout_seconds": 20,
+      "terminal_pcs": [536872558, 536872560],
+      "cores": [
+        [1129270608, 0, 83, 324508639, 6, 3, 3, 63, 7, 536887552, 536887808, 1, 3, 5, 0, 0, 1342178456, 610839776],
+        [1129270608, 1, 83, 324508639, 6, 3, 3, 63, 7, 536888576, 536888832, 1, 3, 5, 0, 0, 1342178488, 610839776]
+      ],
+      "memory_observations": [
+        {
+          "address": 536879104,
+          "words": [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 33280, 1342177600, 1, 33280, 1342177600, 1, 33280, 1342178456]
+        },
+        {
+          "address": 536879360,
+          "words": [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 33280, 1342178112, 1, 33280, 1342178112, 1, 33280, 1342178488]
+        }
+      ]
+    }
+  }
+}

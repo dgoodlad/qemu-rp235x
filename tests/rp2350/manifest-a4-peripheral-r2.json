@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "silicon_profile": "a4-control",
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "c6cdb1711f32c3e34faaebd58618a6d096dbd52e",
+  "rom_sha256": "c5f9c48c6539f043c423344a53ceaea3774dd1e4c337af49da741a5d259c84bc",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "dma_probe": {
+    "18": "0x11114400",
+    "19": "0x11114400",
+    "22": "0x11114400",
+    "30": "0x11114400",
+    "61": "0x11114400"
+  },
+  "cases": {
+    "18": {
+      "id": "B03-checked-start-raw-trng-sha256-and-privilege-r2",
+      "source": "RP2350 12.12.3 p1123 and A2 measurement: enable with DEBUG=0, observe BUSY then cancel. Bypass DEBUG=14, VALID/ISR, EHR5 consumption, CONFIG mask. 12.13 and FIPS 180-4 SHA256(abc). Both user reads denied.",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 18, 324508639, 0, 1, 1, 14, 1, 1, 0, 3, 1, 5, 33280, 0, 1074725124, 610839776],
+        [1129270608, 1, 18, 324508639, 3128432319, 2399260650, 1094795486, 1571693091, 2953011619, 2518121116, 3021012833, 4060091821, 1, 5, 33280, 0, 1074757632, 610839776]
+      ]
+    },
+    "19": {
+      "id": "B03-synthetic-otp-locks-and-sysinfo-policy-r2",
+      "initial_state": "RAM bootstrap; salts invalid; no ROM execution; synthetic OTP fixture v1 (not silicon)",
+      "source": "RP2350 13.1/13.5/13.6, 6.4, SYSINFO/ACCESSCTRL. Synthetic page lock, DCTRL, guarded vs unguarded aliases, model SBPI and POWMAN refusals, SYSINFO core denial and user recovery. 7.4.4 p455 and A2 measurement: FRCE_OFF.PROC1 would hold the peer, so test only idempotent writes and user denial here.",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 19, 324508639, 1985229328, 4275878552, 406032, 4294967295, 8, 12, 7, 0, 7, 5, 33280, 0, 1074798732, 610839776],
+        [1129270608, 1, 19, 324508639, 805325095, 1, 2, 805325095, 1, 0, 0, 0, 3, 5, 33280, 0, 1073840132, 610839776]
+      ]
+    },
+    "22": {
+      "id": "B03-pad-storage-isolation-and-access-policy-r2",
+      "source": "RP2350 9.11.3 p705: Bank0 ISO/DRIVE SET on 0x16 yields 0x136. QSPI rejects that mixed change atomically in this model only. OD and pull aliases preserve unrelated bits. Both cores check unsupported offsets, master and user denial.",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 22, 324508639, 278, 22, 310, 310, 438, 310, 314, 310, 3, 5, 33280, 0, 1073971204, 610839776],
+        [1129270608, 1, 22, 324508639, 342, 86, 86, 86, 214, 86, 90, 86, 4, 5, 33280, 0, 1074003972, 610839776]
+      ]
+    },
+    "30": {
+      "id": "B03-qmi-uncached-store-downgrade-and-access-policy-r2",
+      "source": "RP2350 4.4.5 Table 450 pp320-321 and CTR_ACC p322: WRITABLE_M0 resets clear, uncached store counts once and leaves bytes intact. 12.14.4-5: translated panes, SIZE zero, direct serial reads and EN disconnection. Model write-format/quad refusals and independent QMI/XIP master and user denials.",
+      "flash_configuration": "generic upstream w25q32; 4MiB synthetic image v1; not W25Q32RV or physical pins",
+      "flash_sha256": "1eb4fc5e7c11fc76e7c55cc46efe2bbd1e13cb78be65676c6aa5644d35468aea",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 30, 324508639, 270746983, 270746983, 65536, 270746983, 251, 8192, 8192, 270746983, 8, 5, 33280, 0, 1074593844, 610839776],
+        [1129270608, 1, 30, 324508639, 2309737967, 270746983, 65537, 2309737967, 251, 8704, 8704, 2309737967, 8, 5, 33280, 0, 1074593848, 610839776]
+      ]
+    },
+    "61": {
+      "id": "B06-gpioc-native-low-and-missing-high-r2",
+      "source": "RP2350 3.6.1.5 Table 113 pp98-99: GPIOC and SIO sample the same low word. Default board idle I2C lines GPIO12/13, one input enabled per core. High and paired NOCP are model refusals for a missing high sample, not silicon rules. CP0 stays enabled.",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 61, 324508639, 3, 0, 4096, 4096, 4096, 0, 3, 0, 2, 6, 524288, 0, 0, 610839776],
+        [1129270608, 1, 61, 324508639, 3, 0, 8192, 8192, 8192, 0, 3, 0, 2, 6, 524288, 0, 0, 610839776]
+      ]
+    }
+  }
+}

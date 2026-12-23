@@ -1,0 +1,786 @@
+{
+  "schema": 1,
+  "upstream": "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+  "sdk": "079c6f39023649b154152db30f1d781e884879bc",
+  "rom_source": "c6cdb1711f32c3e34faaebd58618a6d096dbd52e",
+  "rom_url": "https://github.com/raspberrypi/pico-bootrom-rp2350/releases/download/A4/bootrom-combined.bin",
+  "rom_sha256": "c5f9c48c6539f043c423344a53ceaea3774dd1e4c337af49da741a5d259c84bc",
+  "datasheet_sha256": "a638d6780da919162660691bfa02c6dcf7c2a0b6e9f18e2d7519c80b664a2e39",
+  "datasheet": "RP2350 release 8, 2026-10-01, build 80d627281ed5",
+  "flash_datasheet": "Winbond W25Q32RV Revision F, November 4 2026; JQ read-only protocol subset, not an observed board part",
+  "flash_datasheet_url": "https://www.winbond.com/resource-files/W25Q32RV_SPI_QPI%20RevF%2011042026%20Plus.pdf",
+  "flash_datasheet_sha256": "e46b3bc1796d04257027d1018c47f302b24107018c0ec10623a58e77200894a9",
+  "boot_diagnostic": {
+    "image_sha256": "9492de2121d97abc361f33c32f12fced828c5ffa10a2195183112f2bf260d0f4",
+    "mailbox_words": ["0xb007a4c0"],
+    "wait_pcs": [
+      ["0x1000005e", "0x10000060"],
+      []
+    ],
+    "scope": "standalone Secure Arm flash image; real ROM entry and cached fetch to fixed SRAM mailbox; not SDK C/Rust runtime, CPU1 firmware launch or silicon qualification"
+  },
+  "cpu1_boot_diagnostic": {
+    "image_sha256": "4e2d3870221cf281e0565bb3c325ea0e4913299636368bf9fa5c23cd9cd1bc0a",
+    "timeout_seconds": 30,
+    "mailbox_words": ["0xc001a4c0", "0xc101a4c1", "0x9c4d8f16", "0x13e7b9a2", "0x2007e000", "0x10000000", "0", "1"],
+    "wait_pcs": [
+      ["0x100000a8", "0x100000aa"],
+      ["0x100000f0", "0x100000f2"]
+    ],
+    "scope": "standalone Secure Arm image; actual ROM FIFO CPU1 launch, SP/VTOR/CPUID and asymmetric bidirectional FIFO exchange; not SDK runtime or silicon qualification"
+  },
+  "relaunch_boot_diagnostic": {
+    "image_sha256": "3bd1713687bc9791f869b47297901c6c7fa05516d20b1f66c5cfeb680cd54a1e",
+    "timeout_seconds": 30,
+    "mailbox_words": ["0xc001a4c0", "0xc101a4c1", "0x9c4d8f16", "0x13e7b9a2", "0x2007e000", "0x10000000", "0", "1", "2", "0"],
+    "wait_pcs": [
+      ["0x100000d0", "0x100000d2"],
+      ["0x1000011e", "0x10000120"]
+    ],
+    "scope": "the cpu1 image, then PSM.FRCE_OFF hold and release of the running CPU1, the ROM's FIFO zero and a second launch with no salt write; not SDK runtime or silicon qualification"
+  },
+  "rust_boot_diagnostic": {
+    "image_sha256": "f1790467744f16c4818e3ce07458003d61fa461d21097fc975e9145852fb27a8",
+    "mailbox_words": ["0x52555354", "0x72a91c53", "0", "0x054d809e"],
+    "wait_pcs": [
+      ["0x10000096", "0x10000098"],
+      []
+    ],
+    "toolchain": "rustc1.99.1(58cf8f9c3), edition2021, thumbv8m.main-none-eabihf; GCC Arm12.2.1",
+    "scope": "no_std native Rust via unchanged ROM and real firmware data/BSS startup; standalone assembly CRT, not Pico SDK, cortex-m-rt, full Rust ecosystem or silicon qualification"
+  },
+  "dma_boot_diagnostic": {
+    "image_sha256": "c7ed01ea064338d8d26e0a9b3df62e99018041a4a25eb4c408cd8ab1d38e2142",
+    "mailbox_words": ["0x444d4130", "0x7326a9e1", "0x5e913c47", "0xc07e0059", "0xa07e0059", "0x51a7c03d"],
+    "wait_pcs": [
+      ["0x100000d4", "0x100000d6"],
+      []
+    ],
+    "scope": "unchanged ROM to standalone Secure flash firmware; actual NSU DMA flash-to-SRAM copy, warmed XIP master denial, MPU destination denial and protected canary; not SDK runtime, physical pipeline or silicon qualification"
+  },
+  "gateway_boot_diagnostic": {
+    "image_sha256": "b54cc6d32617fa2707f7cd8c21661246695635ac8230d058caf0480dee425a50",
+    "mailbox_words": ["0x4e534330", "0", "0xfffffffc", "0x51a7c03d", "0x7326a9e1", "0x9c4d8f16", "0xa1375ec9", "0", "2", "4", "0", "0xfffffff6", "0x81b942e7", "0x4cd63a19", "0xfffffff6", "0xab8e2197", "0xcd71f632", "0", "0xfffffffc", "4", "0", "0x51a7c03d", "0xa1375ec9", "5"],
+    "wait_pcs": [
+      ["0x10000158", "0x1000015a"],
+      []
+    ],
+    "scope": "unchanged ROM to Secure flash firmware and Non-secure SRAM caller; actual ROM GS gateway permission denial, allow, Secure/cross-boundary buffer rejection and revocation with exact status and canaries; not SDK or silicon qualification"
+  },
+  "gateway_unprivileged_boot_diagnostic": {
+    "image_sha256": "10dfc3e2bc04ab9da5084952ed7e5986b05fd4743cf49af5b5ebee151526f7c8",
+    "mailbox_words": ["0x4e534330", "0", "0xfffffffc", "0x51a7c03d", "0x7326a9e1", "0x9c4d8f16", "0xa1375ec9", "0", "2", "4", "0", "0xfffffff6", "0x81b942e7", "0x4cd63a19", "0xfffffff6", "0xab8e2197", "0xcd71f632", "0", "0xfffffffc", "4", "0", "0x51a7c03d", "0xa1375ec9", "5", "1", "0"],
+    "wait_pcs": [
+      ["0x10000162", "0x10000164"],
+      []
+    ],
+    "scope": "all five gateway permission/buffer cases from actual unprivileged NS Thread caller, with observed CONTROL1/IPSR0; not exhaustive MPU/API or silicon qualification"
+  },
+  "gateway_invalid_entry_boot_diagnostic": {
+    "image_sha256": "9a6ae8cdef6fb094e8474966d7101d66ec7e1474e3160e1f6d5fdf0ecae0201a",
+    "mailbox_words": ["0x4e534330", "0", "0xfffffffc", "0x51a7c03d", "0x7326a9e1", "0x9c4d8f16", "0xa1375ec9", "0", "2", "4", "0", "0xfffffff6", "0x81b942e7", "0x4cd63a19", "0xfffffff6", "0xab8e2197", "0xcd71f632", "0", "0xfffffffc", "4", "0", "0x51a7c03d", "0xa1375ec9", "7", "1", "7", "1", "0", "0x7e1c", "0", "0x20061004", "2", "4", "0"],
+    "wait_pcs": [
+      ["0x1000019c", "0x1000019e"],
+      []
+    ],
+    "scope": "all gateway permission/buffer cases plus actual NS branch past real ROM SG, exact SecureFault/INVEP/stacked PC and successful legitimate call after fault recovery; not general ROM API or silicon qualification"
+  },
+  "sdk_boot_diagnostic": {
+    "image_sha256": "1b4ee80afd729a4f0b11d6eac15e2ac2fb1a23e5b4b102b7e3a9c6d77b524757",
+    "mailbox_words": ["0x53444b30", "0x72a91c53", "0", "0xc1a04e57", "150000000"],
+    "wait_pcs": [
+      ["0x1000024a", "0x1000024c"],
+      []
+    ],
+    "timeout_seconds": 120,
+    "scope": "named unchanged Pico SDK pico2 boot with limited DCP control, data/BSS, C constructor and150MHz report; not general DCP/SDK workload or silicon qualification"
+  },
+  "reset_boot_diagnostic": {
+    "image_sha256": "390fbf95b13289251bed257533c22258177ff88446fc045d826671812740cde7",
+    "mailbox_words": ["0x52535430", "2", "2", "2", "0x72a91c53", "0x01800000", "0x8faa36b4", "0xc2dcb351", "0x2007e000", "0x10000000", "0", "1"],
+    "wait_pcs": [
+      ["0x10000102", "0x10000104"],
+      ["0x1000014e", "0x10000150"]
+    ],
+    "timeout_seconds": 30,
+    "scope": "unchanged ROM cold entry, real CPU1 FIFO launch, processor-only PSM watchdog FORCE reset of both cores, real-ROM reboot and CPU1 relaunch; retained SRAM/REASON/scratch/WDSEL; not SDK reset/restart, earlier-stage sequencer or silicon qualification"
+  },
+  "dma_probe": {
+    "1": "0x11114400",
+    "2": "0x11114400",
+    "3": "0x11114400",
+    "4": "0x114440",
+    "5": "0x4444",
+    "6": "0x11114400",
+    "7": "0x11114400",
+    "8": "0x11114400",
+    "9": "0x11114400",
+    "10": "0x11114400",
+    "11": "0x11114400",
+    "12": "0x11114400",
+    "13": "0x11114400",
+    "14": "0x11114400",
+    "15": "0x11114400",
+    "16": "0x11114400",
+    "17": "0x11114400",
+    "18": "0x11114400",
+    "19": "0x11114400",
+    "20": "0x11114400",
+    "21": "0x11114400",
+    "22": "0x11114400",
+    "23": "0x11114400",
+    "24": "0x11114400",
+    "25": "0x11114400",
+    "26": "0x11114400",
+    "27": "0x11114400",
+    "28": "0x11114400",
+    "29": "0x11114400",
+    "30": "0x11114400",
+    "31": "0x11114400",
+    "32": "0x11114400",
+    "33": "0x11114400",
+    "34": "0x11114400",
+    "35": "0x11114400",
+    "36": "0x11114400",
+    "37": "0x11114400",
+    "38": "0x11114400",
+    "39": "0x11114400",
+    "40": "0x11114400",
+    "41": "0x11114400",
+    "42": "0x11114400",
+    "43": "0x11114400",
+    "44": "0x11114400",
+    "45": "0x11114400",
+    "46": "0x11114400",
+    "47": "0x11114400",
+    "48": "0x114440",
+    "49": "0x11114400",
+    "50": "0x11114400",
+    "51": "0x11114400",
+    "52": "0x11114400",
+    "53": "0x11114400",
+    "54": "0x11114400",
+    "55": "0x11114400",
+    "56": "0x11114400",
+    "57": "0x11114400",
+    "58": "0x11114400",
+    "59": "0x11114400",
+    "60": "0x11114400",
+    "61": "0x11114400",
+    "62": "0x11114400",
+    "63": "0x11114400",
+    "64": "0x11114400",
+    "65": "0x11114400",
+    "66": "0x11114400"
+  },
+  "cases": {
+    "66": {
+      "id": "D06-actual-live-destination-policy-denial-and-recovery",
+      "source": "Release8 2.2.3/10.6.2/12.6.7.1–3: actual Secure privileged channels0/15 copy512 words from disjoint16-byte read rings into own SRAM8/9 destination banks. After observed partial BUSY progress, CPU removes only that bank's DMA-master permission and independently reads policybf/destination boundary canary. Require exact AHB_ERROR|WRITE_ERROR/control with READ_ERROR/BUSY0 before inspecting valid drained data or repairing. Some correctly copied and some untouched words, all four source words and both destination boundary canaries checked; no fixed stop beat, count, prefix or approximate error pointer. Restore policyff, W1C WRITE_ERROR and reprogram; every512 destination word must recover correctly with count0/control/autoLOCK7. No physical pipeline/security/timing, simultaneous-bus-cycle or whole-family qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 66, 324508639, 1, 1519829773, 2692613209, 1, 191, 0, 0, 833357321, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 66, 324508639, 1, 1519829773, 2692736089, 1, 191, 0, 0, 833357578, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "65": {
+      "id": "D06-actual-live-source-policy-denial-and-recovery",
+      "source": "Release8 10.6.2/12.6.7.1–3: actual Secure privileged channels0/15 begin4096-word copies from own SRAM8/9 read ring into separate16KiB buffers. After observed partial BUSY progress, CPU revokes only own source-bank DMA-master permission, independently retains CPU read/canary and policybf. Require exact AHB_ERROR|READ_ERROR/control and BUSY0 before inspecting permitted drained data or repairing. No exact stop beat, count, prefix or approximate fault pointer oracle. Some correct words copied/some untouched; after policyff and error W1C/reprogramming, every4096 word must copy correctly, count0/source/guards retained. No pipeline/latency/physical security, simultaneous-bus-cycle, destination-policy or full-family qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 65, 324508639, 1, 833159168, 3229484121, 1, 191, 0, 0, 833357321, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 65, 324508639, 1, 833159425, 3229607001, 1, 191, 0, 0, 833357578, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "64": {
+      "id": "D05-actual-active-abort-quiescence-and-restart",
+      "source": "Release8 12.6.8.3 and AppendixD E5/E8: channels0/15 start4096 aligned word transfers from16-byte read rings to disjoint16KiB buffers. Require observed BUSY and partial progress before EN-clear/self-chain/nontriggering abort, then both ABORT0 and BUSY0. Destination words may be unchanged or correct at each position, never a required exact count/prefix; require some copied and some untouched. Guest publishes those two predicates explicitly, not raw progress masked by comparator. Exact post-abort count0/control, all words/canaries/source checked, rewrite/delay/reread checks bounded post-quiescence stability, then fresh1-word restart. No immediate-abort, zero-drain, cycle/latency, physical E5 reproduction, unlimited-lifetime or reset-domain claim",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 64, 324508639, 1, 1, 0, 8258648, 0, 0, 0, 833291270, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 64, 324508639, 1, 1, 0, 8381528, 0, 0, 0, 833291527, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "63": {
+      "id": "D02-actual-all-channel-finite-chains-and-rings",
+      "source": "Release8 12.6.2.1,12.6.3.1–2/Table1259: two disjoint finite chains0/2/…/14 and1/3/…/15, only first channel software-triggered. Six aligned word transfers from offset12 wrap a16-byte read ring then write ring. Independent sequences3/0/1/2/3/0 and final write slots5/2/3/4, asymmetric per-channel source, all destination/source/neighbor words checked, exact final pointers/count/reload/control/autoLOCK7; own completion bitmaps5555/aaaa. No abort, zero-length trigger, security escalation, physical pipeline or timing claim",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 63, 324508639, 833357321, 833162766, 1101928477, 1101862426, 21845, 21845, 21845, 0, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 63, 324508639, 833357578, 833163023, 1101928734, 1101862683, 43690, 43690, 43690, 0, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "62": {
+      "id": "B07-rcp-unsupported-sp-operands",
+      "source": "Bounded RCP decoder operand contract: both CPUs reject SP status/canary destinations and either SP salt-initialization source with exact model-UNDEF PCs/status. SP remains intact and invalid-salt status remains false before/after all four probes. Reject before state advance; faulted-port stall behavior remains separate. Not mandatory silicon faults, NS operand coverage, valid-salt PRNG-phase or physical qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 62, 324508639, 12779715, 12779715, 1, 49152, 0, 0, 0, 0, 4, 6, 65536, 0, 0, 610839776],
+        [1129270608, 1, 62, 324508639, 12779715, 12779715, 1, 49152, 0, 0, 0, 0, 4, 6, 65536, 0, 0, 610839776]
+      ]
+    },
+    "56": {
+      "id": "S03-actual-secure-cpu-peripheral-read-policy-matrix",
+      "source": "RP2350 section10.6 and named implemented peripheral register contracts: 25 canonical read apertures, both actual CPUs, SP/SU, eight literal masks including privileged-only and open-selected-open policy phases. Actual CONTROL transitions; exact probe PC, Secure BusFault/CFSR/BFAR, per-operation fault delta and unchanged canonical register. Serialized cores, no alias/write/race or silicon qualification",
+      "timeout_seconds": 10,
+      "initial_state": "RAM bootstrap; salts invalid; no ROM execution; synthetic OTP fixture v1 (not silicon)",
+      "cores": [
+        [1129270608, 0, 56, 324508639, 1200, 225, 975, 25, 0, 0, 0, 0, 225, 5, 33280, 0, 1343229948, 610839776],
+        [1129270608, 1, 56, 324508639, 1200, 225, 975, 25, 0, 0, 0, 0, 225, 5, 33280, 0, 1343229948, 610839776]
+      ]
+    },
+    "57": {
+      "id": "S04-actual-nonsecure-cpu-peripheral-read-policy-matrix",
+      "source": "RP2350 section10.6 and named implemented peripheral register contracts: 25 canonical read apertures, both actual CPUs, NSP/NSU, eight literal masks including privileged-only and open-selected-open policy phases. Actual CONTROL_NS and BLXNS/FNC_RETURN; exact NS probe PC, Secure BusFault/CFSR/BFAR, per-operation fault delta and unchanged canonical register. GPIO NSMASK explicitly opened; serialized cores, no alias/write/race or silicon qualification",
+      "timeout_seconds": 10,
+      "initial_state": "RAM bootstrap; salts invalid; no ROM execution; synthetic OTP fixture v1 (not silicon)",
+      "cores": [
+        [1129270608, 0, 57, 324508639, 1200, 275, 925, 25, 1200, 275, 1, 0, 275, 5, 33280, 0, 1343229948, 610839776],
+        [1129270608, 1, 57, 324508639, 1200, 275, 925, 25, 1200, 275, 1, 0, 275, 5, 33280, 0, 1343229948, 610839776]
+      ]
+    },
+    "58": {
+      "id": "S05-actual-secure-cpu-peripheral-store-policy-matrix",
+      "source": "RP2350 section10.6 and named implemented peripheral register contracts: 22 canonical apertures, actual CPU0/CPU1 SP/SU idempotent word stores, eight literal masks and open-selected-open policy phases. Exact STR PC, BusFault/CFSR/BFAR, per-operation fault delta and unchanged canonical register. Not new-value write semantics, aliases, every register, races or silicon qualification",
+      "timeout_seconds": 10,
+      "initial_state": "RAM bootstrap; salts invalid; no ROM execution; synthetic OTP fixture v1 (not silicon)",
+      "cores": [
+        [1129270608, 0, 58, 324508639, 1056, 198, 858, 22, 0, 0, 0, 0, 198, 5, 33280, 0, 1343229948, 610839776],
+        [1129270608, 1, 58, 324508639, 1056, 198, 858, 22, 0, 0, 0, 0, 198, 5, 33280, 0, 1343229948, 610839776]
+      ]
+    },
+    "59": {
+      "id": "S06-actual-nonsecure-cpu-peripheral-store-policy-matrix",
+      "source": "RP2350 section10.6 and named implemented peripheral register contracts: 22 canonical apertures, actual CPU0/CPU1 NSP/NSU idempotent word stores through CONTROL_NS and BLXNS/FNC_RETURN, eight literal masks and open-selected-open policy phases. POWMAN NS writes always deny independently of policy. Exact NS STR PC, Secure BusFault/CFSR/BFAR, per-operation fault delta and unchanged canonical register. Not new-value write semantics, aliases, every register, races or silicon qualification",
+      "timeout_seconds": 10,
+      "initial_state": "RAM bootstrap; salts invalid; no ROM execution; synthetic OTP fixture v1 (not silicon)",
+      "cores": [
+        [1129270608, 0, 59, 324508639, 1056, 279, 777, 22, 1056, 279, 1, 0, 279, 5, 33280, 0, 1343229948, 610839776],
+        [1129270608, 1, 59, 324508639, 1056, 279, 777, 22, 1056, 279, 1, 0, 279, 5, 33280, 0, 1343229948, 610839776]
+      ]
+    },
+    "60": {
+      "id": "B05-gpioc-input-sampling-and-access",
+      "source": "RP2350 sections3.6.1.5/Table113 and9.9: input-only GPIOC low/high/paired reads reuse explicit SIO fixture and live GPIO_NSMASK filtering. Both CPUs test Secure privileged/user, genuine NSP/NSU, two asymmetric mask profiles, paired order and APSR destination. Disabled/privileged-only/reserved CPACR, NSACR denial, unsupported output/write/CDP/opcode/MRC2/pair forms require exact UsageFault PC/status. DDI0553A.m C2.4.94/95 UNPREDICTABLE SP operands reject with model-UNDEF; three raw probes check exact PCs and preserved SP, not required silicon faults. No outputs/OE, physical pin, same-cycle timing or silicon qualification",
+      "timeout_seconds": 10,
+      "initial_state": "RAM bootstrap; salts invalid; no ROM execution; digital inputs 9400800184218142 (not physical pins)",
+      "cores": [
+        [1129270608, 0, 60, 324508639, 2216788290, 2483060737, 2147549186, 335544321, 69238848, 2147516416, 2147483648, 0, 13, 6, 524288, 0, 0, 610839776],
+        [1129270608, 1, 60, 324508639, 2216788290, 2483060737, 2147549186, 335544321, 69238848, 2147516416, 2147483648, 0, 13, 6, 524288, 0, 0, 610839776]
+      ]
+    },
+    "61": {
+      "id": "B06-gpioc-no-input-fixture-rejection",
+      "source": "Explicit-input contract for GPIOC/SIO: absent digital-input fixture is unsupported, not synthesized zero. With CP0 fully enabled, low/high/paired input reads each require exact Secure UsageFault/NOCP PC and clear fault bank on both cores. No output/state/reset or silicon conformance claim",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 61, 324508639, 3, 3, 0, 0, 0, 0, 0, 0, 3, 6, 524288, 0, 0, 610839776],
+        [1129270608, 1, 61, 324508639, 3, 3, 0, 0, 0, 0, 0, 0, 3, 6, 524288, 0, 0, 610839776]
+      ]
+    },
+    "55": {
+      "id": "B04-watchdog-psm-recovery-of-stalled-rcp-cores",
+      "source": "RP2350 sections7.4/12.9 and PSM.WDSEL PROC0/PROC1, RCP3.6.3 warm reset: external watchdog recovers core1 then core0 from a faulted RCP instruction in NMI. Persistent observations require selected-core-only reset, retained SRAM/scratch/watchdog reason/WDSEL, invalid salt after reset and swapped-salt canaries after reinitialization. Processor-only PSM subset; not full sequencer, chip reset, ROM reboot or silicon qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 55, 324508639, 12779715, 2768282880, 445018624, 12779715, 2768282880, 1271574272, 2, 2, 1, 2, 0, 0, 0, 610839776],
+        [1129270608, 1, 55, 324508639, 12779715, 2768282880, 1271574272, 12779715, 2768282880, 445018624, 2, 2, 1, 2, 0, 0, 0, 610839776]
+      ]
+    },
+    "54": {
+      "id": "B02-limited-dcp-control-state-and-access",
+      "source": "Pinned datasheet3.6.2 and SDK instruction encodings: direct X/Y mantissas, engaged=N peek/consume and per-core/security instances; Secure CP5 aliases NS CP4 via actual BLXNS/FNC_RETURN. Seven exact Secure NOCP probes cover disabled/reserved/privileged-only CPACR and unsupported arithmetic/write/unpack encodings. Seven raw SP-operand probes require model-UNDEF, exact PCs, unchanged SP/X/Y and engagement in both banks; this rejecting subset is not a silicon fault oracle. Only N is qualified in processed readback; comparison/raw-frame/reset/arithmetic conformance excluded",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 54, 324508639, 331848286, 3870441736, 2368927493, 1235250366, 1931913697, 1586576455, 2147483648, 0, 14, 6, 65536, 0, 0, 610839776],
+        [1129270608, 1, 54, 324508639, 331848287, 3870441737, 2368927494, 1235250367, 1931913697, 1586576455, 2147483648, 0, 14, 6, 65536, 0, 0, 610839776]
+      ]
+    },
+    "53": {
+      "id": "S03-actual-nonsecure-cpu-scratch-policy-alias-matrix",
+      "source": "RP2350 sections10.6.2-10.6.2.3 plus WATCHDOG/POWMAN scratch contracts. Secure BLXNS calls real NS LDR/STR probes at both NS privilege levels; architectural FNC_RETURN restores Secure inspection. Eight literal profiles distinguish NSP/NSU, NSU-without-NSP and per-core master denial. Each core executes384 reads/384 writes through open-selected-open policy transitions, independently requiring POWMAN NS-write denial even with allowed NS reads; exact NS probe PCs, Secure BusFault/CFSR/BFAR and zero NS CFSR, per-operation counts/canonical/neighbor canaries. Serialized fixture, not live overlapping-master or silicon qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 53, 324508639, 384, 384, 72, 228, 768, 2, 0, 1, 300, 5, 33280, 0, 1074802864, 610839776],
+        [1129270608, 1, 53, 324508639, 384, 384, 72, 228, 768, 2, 0, 1, 300, 5, 33280, 0, 1074802872, 610839776]
+      ]
+    },
+    "52": {
+      "id": "S03-actual-secure-cpu-scratch-policy-alias-matrix",
+      "source": "RP2350 sections10.6.2-10.6.2.3 plus WATCHDOG/POWMAN scratch contracts: eight literal profiles distinguish SP/SU, SU-without-SP, per-core master denial and all-denied. Both actual CPUs execute384 reads and384 writes over two endpoints/four aliases/two privilege contexts through open-selected-open policy transitions, with exact probe PC/BusFault/status/BFAR and per-operation count, canonical state and neighboring-word checks. Test-only SVC restores Thread privilege for inspection; shared policy is serialized. Not Non-secure CPU, live overlapping masters or silicon evidence",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 52, 324508639, 384, 384, 72, 72, 768, 2, 0, 0, 144, 5, 33280, 0, 1074802864, 610839776],
+        [1129270608, 1, 52, 324508639, 384, 384, 72, 72, 768, 2, 0, 0, 144, 5, 33280, 0, 1074802872, 610839776]
+      ]
+    },
+    "51": {
+      "id": "D06-cpu-dma-pause-source-publication-and-completion",
+      "source": "RP2350 section12.6 finite transfers, CTRL.EN pause/resume, timer requests and completion; M33 DMB orders explicit CPU publication/observation. Each core owns separate source/destination, NSU channel and timer. Byte/halfword/word copies require old prefix/new suffix after CPU publication. Two further word-copy rounds tighten source/destination DMA MPU regions after two of seven transfers, require exact read/write error and protected tail, reject retrigger after policy repair, then explicitly clear/reprogram and complete remaining five. Functional nonpipelined model, not physical memory ordering, prefetch depth, arbitration, error-address overincrement or latency qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 51, 324508639, 7, 14, 28, 0, 0, 7733337, 2, 10, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 51, 324508639, 7, 14, 28, 0, 0, 7872601, 2, 10, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "50": {
+      "id": "S05-rcp-fault-nmi-local-reset-and-reinitialization",
+      "source": "RP2350 sections3.6.3.1/3.6.3.3/3.6.3.4: duplicate salt triggers both local RCP faults/NMIs, retained until each core resets; salt invalid after warm reset. Both NMI handlers request sequential core-local SYSRESETREQ before any further RCP instruction. Persistent exact NMI observations, invalid post-reset status and swapped public salts/canaries prove functional recovery. Not recovery from an already-stalled coprocessor instruction, ROM reboot or silicon qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 50, 324508639, 12779715, 2768282880, 445018624, 12779715, 2768282880, 1271574272, 2, 2, 1, 2, 0, 0, 0, 610839776],
+        [1129270608, 1, 50, 324508639, 12779715, 2768282880, 1271574272, 12779715, 2768282880, 445018624, 2, 2, 1, 2, 0, 0, 0, 610839776]
+      ]
+    },
+    "49": {
+      "id": "B04-nonsecure-sysresetreq-permission-and-key",
+      "source": "RP2350 release8 PDF171 printed170 Table209 AIRCR.SYSRESETREQS: zero allows both security states, one permits only Secure requests. Upstream M33 AIRCR Secure-only write/NS RAZ and VECTKEY contract. Both actual NS cores attempt denied requests with policy set/clear, SG verifies retained Secure-only bit then permits NS resets; bad-key request must continue, valid request must reboot only that core. Exact persistent mailboxes/boot counts discriminate ignored, excess and global resets. RAM vectors, not ROM reboot or silicon qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 49, 324508639, 2, 8, 0, 1, 0, 2, 2, 0, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 49, 324508639, 2, 8, 0, 1, 0, 2, 2, 0, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "48": {
+      "id": "B04-core-local-sysresetreq-and-shared-state",
+      "source": "RP2350 AIRCR.SYSRESETREQ resets only the requesting core, not the wider system; section12.9 REASON clears on either core warm reset. Each core requests its own reset in sequence, with persistent exact boot counters and peer-continuity guards. MPU/NVIC/SysTick/CPACR must reset while shared timer, waiting DMA, ACCESSCTRL and watchdog scratch survive. RAM vectors and debugger-style initial state, not ROM reboot or silicon qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 48, 324508639, 2, 2, 0, 248, 4660, 74842201, 1931913697, 0, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 48, 324508639, 2, 2, 0, 248, 4660, 74842201, 1931913697, 0, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "47": {
+      "id": "S02-actual-ns-mpu-xn-user-and-secure-gateway",
+      "source": "Armv8-M NS MPU and banked MemManage/CFSR/MMFAR; RP2350 M33 MPU and SAU registers. Real NS execution warms SRAM code, enables nonoverlapping NS MPU regions, rejects privileged write, privileged XN fetch and actual NS user read with exact PCs/status/MMFAR. Adjacent user boundary succeeds; SG reads actual Secure CFSR/SFSR and private canary before BXNS return. Both cores have distinct targets/payloads and Secure stacks remain Secure",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 47, 324508639, 1369948221, 1369948221, 2436213792, 105, 0, 536877060, 1, 1249995776, 3, 4, 130, 0, 0, 610839776],
+        [1129270608, 1, 47, 324508639, 1369948222, 1369948222, 2436213793, 106, 0, 536877124, 1, 1249999875, 3, 4, 130, 0, 0, 610839776]
+      ]
+    },
+    "46": {
+      "id": "S01-nsc-gateway-return-invalid-entry-and-private-data",
+      "source": "RP2350 section10.2 and M33 SFSR table256; Armv8-M SG/BXNS. Each actual NS core calls a real NSC gateway twice with asymmetric payloads, reads a Secure-only canary and increments a private counter, returns through BXNS, then branches past SG and to ordinary Secure code (INVEP), and reads Secure data (AUVIOL|SFARVALID). Exact fault PCs, banked CFSR zero, SFAR, count and private canaries are checked. Separate Secure/NS stacks; RAM bootstrap, not ROM gateway or silicon qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 46, 324508639, 734947762, 1631903384, 2, 967296481, 0, 536887296, 0, 0, 3, 7, 0, 72, 0, 610839776],
+        [1129270608, 1, 46, 324508639, 734947766, 1631902107, 2, 967296482, 0, 536887552, 0, 0, 3, 7, 0, 72, 0, 610839776]
+      ]
+    },
+    "45": {
+      "id": "S02-mpu-ro-user-denial-xn-and-adjacent-boundary",
+      "source": "Armv8-M PMSAv8 MPU RBAR.AP/XN, RLAR32-byte granularity, CTRL.PRIVDEFENA; MemManage DACCVIOL/MMARVALID and IACCVIOL. Each core warms a distinct executable SRAM word then protects32 bytes as privileged read-only/XN. Ordered faults are privileged store, privileged warmed fetch (AP permits access, independently testing XN), then actual unprivileged load. Exact PCs/status/MMFAR, preserved canary and allowed user write/read at next32-byte boundary. Nonoverlapping normal-memory regions; model execution, not silicon qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 45, 324508639, 1369948221, 1369948221, 2436213792, 105, 0, 537395332, 1, 0, 3, 4, 130, 0, 0, 610839776],
+        [1129270608, 1, 45, 324508639, 1369948222, 1369948222, 2436213793, 106, 0, 537399428, 1, 0, 3, 4, 130, 0, 0, 610839776]
+      ]
+    },
+    "44": {
+      "id": "S01-rom-attribution-mirror-not-storage-and-sram-holes",
+      "source": "RP2350 sections4.1/4.2/10.2.2: ROM storage ends at0x7fff; only IDAU attribution repeats every32KiB; SRAM ends at0x20081fff and has no non-striped mirror. Both cores read/write four unmapped addresses, require eight exact precise BusFaults, preserve distinct canonical SRAM canaries including the last words, and check TT Secure bit22 at canonical/mirrored ROM with NS SAU over both windows, independently of bus decode",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 44, 324508639, 1371777280, 4064465175, 4194304, 4194304, 2455433264, 0, 0, 0, 8, 5, 33280, 0, 553648128, 610839776],
+        [1129270608, 1, 44, 324508639, 1371777281, 4064465175, 4194304, 4194304, 2455433265, 0, 0, 0, 8, 5, 33280, 0, 553648128, 610839776]
+      ]
+    },
+    "43": {
+      "id": "B04-real-timer-alarm-nvic-and-ack",
+      "source": "RP2350 section12.8.3: each core receives two actual TIMER0 alarm exceptions (IRQs0/2 or1/3), checks exact IPSR and its own enabled alarm status, acknowledges and arms the next distinct alarm. Shared INTE uses atomic aliases; independent per-core masks prevent other-core status races. Functional delivery, not physical latency",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 43, 324508639, 2, 5, 18, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 43, 324508639, 2, 10, 19, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "42": {
+      "id": "D03-real-dma-completion-nvic-and-rearm",
+      "source": "RP2350 section12.6.5: both cores perform asymmetric word transfers and receive actual completion exceptions through all four DMA IRQs10-13, check exact IPSR/status, acknowledge and rearm without duplicate interrupts. Functional scheduling, not physical interrupt latency",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 42, 324508639, 762419907, 3057141217, 2, 1, 28, 0, 0, 8257625, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 42, 324508639, 762419908, 3057141218, 2, 2, 29, 0, 0, 8265817, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "41": {
+      "id": "B03-timer-paced-su-dma-and-sp-timer-denial",
+      "source": "RP2350 sections12.6.4.2/12.6.8.1: both cores enter actual SU, configure separate SU timers/channels and perform paced asymmetric copies; SP timer write/read must precise-BusFault at the exact PC/address. Model pacing/phase, not silicon timing",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 41, 324508639, 0, 6553701, 833209726, 2372056071, 0, 6, 0, 6553701, 2, 5, 33280, 0, 1342178376, 610839776],
+        [1129270608, 1, 41, 324508639, 0, 6553701, 833209727, 2372056072, 0, 6, 0, 6553701, 2, 5, 33280, 0, 1342178380, 610839776]
+      ]
+    },
+    "40": {
+      "id": "S03-real-nonsecure-dma-delegation-and-register-denial",
+      "source": "RP2350 section12.6.6: actual NSP cannot set channel S, may delegate NSP to NSU before automatic lock; real NSU DMA copy succeeds; Secure MPU region addresses hidden; actual NSP read of held SP channel must fault with exact PC/status/BFAR and zero NS CFSR, Secure handler checks canary and lock",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 40, 324508639, 0, 1, 4, 0, 7, 1369948221, 2438643773, 7, 1, 5, 33280, 0, 1342177280, 610839776],
+        [1129270608, 1, 40, 324508639, 0, 1, 4, 0, 7, 1369948222, 2438643774, 7, 1, 5, 33280, 0, 1342177344, 610839776]
+      ]
+    },
+    "39": {
+      "id": "B03-actual-dma-nsu-copy-and-bus-denials",
+      "source": "RP2350 sections12.6/10.6: both cores configure distinct NSU DMA channels, copy asymmetric SRAM words then remove DMA master permission while CPU stays allowed; exact read-error status, clear/restart into Secure BOOTRAM yields write error and retained canary. Functional pipeline, not silicon timing",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 39, 324508639, 324508639, 610839776, 0, 4, 3229483097, 2692612185, 1369948221, 324508639, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 39, 324508639, 324508640, 610839777, 0, 4, 3229491289, 2692620377, 1369948222, 324508640, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "38": {
+      "id": "S03-sram-real-nonsecure-user-tightening",
+      "source": "RP2350 sections4.2/10.6: actual NSP SRAM8/9 read succeeds; NSP ACCESSCTRL attempt to clear all bits can clear only NSU; actual NS user repeat must Secure-BusFault with exact PC/status/address and zero NS CFSR; Secure handler verifies canary and retained other permission fields",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 38, 324508639, 0, 1369948221, 254, 167, 1, 1369948221, 254, 0, 1, 5, 33280, 0, 537395204, 610839776],
+        [1129270608, 1, 38, 324508639, 0, 1369948222, 254, 167, 1, 1369948222, 254, 0, 1, 5, 33280, 0, 537399300, 610839776]
+      ]
+    },
+    "37": {
+      "id": "S04-sram-warmed-fetch-permission-tightening",
+      "source": "RP2350 sections4.2/10.6: execute actual SRAM8/9 BX-LR, clear requesting core master bit, repeat fetch must BusFault IBUSERR at exact target PC with zero BFAR, restore and execute again; not MPU IACCVIOL or stale cached permission",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 37, 324508639, 18288, 1, 2, 239, 18288, 1, 255, 0, 1, 5, 256, 0, 0, 610839776],
+        [1129270608, 1, 37, 324508639, 18288, 1, 2, 223, 18288, 1, 255, 0, 1, 5, 256, 0, 0, 610839776]
+      ]
+    },
+    "36": {
+      "id": "S03-sram-core-user-denials-and-canaries",
+      "source": "RP2350 sections4.1/4.2/10.6: prior successful SRAM8/9 read, deny only requesting core then exact read/write faults; other core allowed and denied store canary preserved; restore SP, deny SU and actual user read faults; narrow lane and ignored ROM write controls",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 36, 324508639, 2436213792, 0, 2436279843, 2436213792, 0, 53, 251, 0, 3, 5, 33280, 0, 537395204, 610839776],
+        [1129270608, 1, 36, 324508639, 2436279843, 0, 2436213792, 2436279843, 0, 54, 251, 0, 3, 5, 33280, 0, 537399300, 610839776]
+      ]
+    },
+    "35": {
+      "id": "B03-contested-banked-nonzero-spinlocks",
+      "source": "RP2350 section3.1.4, SPINLOCK_ST and SPINLOCK0-31: failed claim zero, successful claim1<<n, any-core/any-value release, separate Secure/NS banks; synchronized guest ordering, not same-cycle arbitration or silicon qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 35, 324508639, 128, 128, 0, 128, 0, 128, 128, 2147483648, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 35, 324508639, 0, 128, 128, 0, 0, 0, 0, 1073741824, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "34": {
+      "id": "S03-cached-xip-nonsecure-maintenance-denial",
+      "source": "RP2350 section4.4.1: actual NS cached read succeeds; NS invalidate write faults in Secure BusFault with exact PC/status/address and zero NS CFSR; Secure handler disconnects QMI then verifies the cached tag/data survived denial; fixed reset XIP_CTRL profile, synthetic flash, not silicon evidence",
+      "flash_configuration": "generic upstream w25q32; 4MiB synthetic image v1; not W25Q32RV or physical pins",
+      "flash_sha256": "1eb4fc5e7c11fc76e7c55cc46efe2bbd1e13cb78be65676c6aa5644d35468aea",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 34, 324508639, 0, 270746983, 270746983, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 402653184, 610839776],
+        [1129270608, 1, 34, 324508639, 0, 270746983, 270746983, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 402653184, 610839776]
+      ]
+    },
+    "33": {
+      "id": "S03-sio-real-nonsecure-bank-and-mirror-denial",
+      "source": "RP2350 sections3.1.1/3.1.4/3.1.5: real NS FIFO and spinlock claim/release/reclaim preserve asymmetric Secure canaries; NS mirror write must fault before mutation; Secure BusFault with exact PC/status/address and zero NS CFSR; RAM-bootstrap diagnostic, not silicon evidence",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 33, 324508639, 0, 3, 1791164417, 887160833, 2, 2438594561, 2, 128, 1, 5, 33280, 0, 3489792084, 610839776],
+        [1129270608, 1, 33, 324508639, 0, 3, 1791164416, 887160832, 2, 2438594560, 2, 256, 1, 5, 33280, 0, 3489792084, 610839776]
+      ]
+    },
+    "32": {
+      "id": "B04-banked-sio-mailboxes-and-system-reset",
+      "source": "RP2350 sections3.1.1/3.1.5: separate Secure/NS four-entry FIFOs, IRQ25/27, overflow/underflow and any-write error clearing; SDK eight-entry comment conflicts, silicon depth unqualified; RAM-bootstrap and retained-SRAM QMP global-reset fixture (not core-only SYSRESETREQ), not ROM launch evidence",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 32, 324508639, 762839040, 763036935, 763234830, 763432725, 4, 2, 14, 514, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 32, 324508639, 2443509760, 2443575811, 2443641862, 2443707913, 1283, 1791171047, 1034, 514, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "31": {
+      "id": "S03-qmi-nonsecure-untranslated-denial",
+      "source": "RP2350 section4.4 and xip.h: XIP_CTRL.NO_UNTRANSLATED_NONSEC resets set independently of open XIP_MAIN; real NS translated read succeeds then untranslated read faults in Secure BusFault with exact PC/status/address; synthetic flash fixture, not silicon evidence",
+      "flash_configuration": "generic upstream w25q32; 4MiB synthetic image v1; not W25Q32RV or physical pins",
+      "flash_sha256": "1eb4fc5e7c11fc76e7c55cc46efe2bbd1e13cb78be65676c6aa5644d35468aea",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 31, 324508639, 0, 270746983, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 469762048, 610839776],
+        [1129270608, 1, 31, 324508639, 0, 270746983, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 469762048, 610839776]
+      ]
+    },
+    "30": {
+      "id": "B03-qmi-uncached-translation-and-access-policy",
+      "source": "RP2350 sections4.4 and12.14.4-5, SDK qmi.h/accessctrl.h: serial03 reset format, SIZE-zero rejection, serial direct FIFO reads and EN XIP denial; generic w25q32 transport fixture, unsupported write-format/quad/write diagnostics, not W25Q32RV qualification",
+      "flash_configuration": "generic upstream w25q32; 4MiB synthetic image v1; not W25Q32RV or physical pins",
+      "flash_sha256": "1eb4fc5e7c11fc76e7c55cc46efe2bbd1e13cb78be65676c6aa5644d35468aea",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 30, 324508639, 270746983, 270746983, 65536, 270746983, 251, 8192, 8192, 270746983, 9, 5, 33280, 0, 1074593844, 610839776],
+        [1129270608, 1, 30, 324508639, 2309737967, 270746983, 65537, 2309737967, 251, 8704, 8704, 2309737967, 9, 5, 33280, 0, 1074593848, 610839776]
+      ]
+    },
+    "29": {
+      "id": "S03-sio-nonsecure-mask-pad-io-and-mirror",
+      "initial_state": "RAM bootstrap; salts invalid; no ROM execution; digital inputs 9400800184218142 (not physical pins)",
+      "source": "RP2350 sections3.1.1 and10.6.1: NS mask filters SIO, IO and pads in both banks, NS mask writes ignored, NS mirror access bus faults; inputs are synthetic and not pad-level evidence",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 29, 324508639, 0, 2147549186, 335544321, 12319, 0, 22, 0, 31, 1, 5, 33280, 0, 3489792008, 610839776],
+        [1129270608, 1, 29, 324508639, 0, 2147549186, 335544321, 12319, 0, 86, 0, 31, 1, 5, 33280, 0, 3489792008, 610839776]
+      ]
+    },
+    "28": {
+      "id": "B03-sio-input-fixture-masks-cfgreset-and-lock",
+      "initial_state": "RAM bootstrap; salts invalid; no ROM execution; digital inputs 9400800184218142 (not physical pins)",
+      "source": "RP2350 sections3.1.1 and10.6.1: GPIO input positions, Secure-to-NS SIO mirror, GPIO_NSMASK password exemption, CFGRESET and LOCK; explicit synthetic digital levels, not physical pads",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 28, 324508639, 2216788290, 2483060737, 0, 0, 2147549186, 335544321, 0, 0, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 28, 324508639, 2216788290, 2483060737, 0, 0, 2147549186, 335544321, 0, 0, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "27": {
+      "id": "B03-usb-dpram-fetch-denial",
+      "source": "RP2350 section12.7.1.1.3: instruction fetch bus error despite executable MPU and permitted ACCESSCTRL; independent per-core data words",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 27, 324508639, 1198530650, 0, 0, 0, 0, 0, 0, 0, 1, 5, 256, 0, 0, 610839776],
+        [1129270608, 1, 27, 324508639, 1198530650, 0, 0, 0, 0, 0, 0, 0, 1, 5, 256, 0, 0, 610839776]
+      ]
+    },
+    "26": {
+      "id": "B03-usb-dpram-system-port-and-policy",
+      "source": "RP2350 section12.7.1.1.3 byte/halfword/word memory and ACCESSCTRL_USBCTRL; held-reset denial and absent controller/aliases are model diagnostics, not qualified silicon behavior; USB RESET_DONE deliberately withheld",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 26, 324508639, 3168705144, 188, 39544, 0, 3168705144, 0, 0, 0, 6, 5, 33280, 0, 1343226112, 610839776],
+        [1129270608, 1, 26, 324508639, 3168705145, 188, 39545, 0, 3168705145, 0, 0, 0, 6, 5, 33280, 0, 1343226368, 610839776]
+      ]
+    },
+    "25": {
+      "id": "B03-null-io-overrides-and-access-policy",
+      "source": "pinned io_bank0.h/io_qspi.h CTRL/status and ACCESSCTRL_IO_BANK0/1; NULL peripheral zero-output and digital-low input fixture, no physical pins; atomic mixed-function rejection and core/user denial",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 25, 324508639, 31, 36895, 36895, 512, 0, 0, 0, 0, 4, 5, 33280, 0, 1073905668, 610839776],
+        [1129270608, 1, 25, 324508639, 31, 36895, 36895, 512, 0, 0, 0, 0, 4, 5, 33280, 0, 1073938452, 610839776]
+      ]
+    },
+    "24": {
+      "id": "B03-timer-counter-subset-and-access-policy",
+      "source": "RP2350 section12.8 and timer.h: paused asymmetric64-bit counter; unsupported debug-pause/source/counter-alias diagnostic faults and tightened ACCESSCTRL user denial; clock and alarm progression independently checked by QTest",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 24, 324508639, 2271560481, 305419896, 1, 0, 0, 0, 0, 0, 4, 5, 33280, 0, 1074462760, 610839776],
+        [1129270608, 1, 24, 324508639, 2271560481, 305419896, 1, 0, 0, 0, 0, 0, 4, 5, 33280, 0, 1074462760, 610839776]
+      ]
+    },
+    "23": {
+      "id": "B03-independent-tick-timebases-and-systick",
+      "source": "RP2350 section8.5 and ticks.h: PROC0/1/TIMER0 period abstraction; zero-cycle enable, live cycle changes and COUNT explicitly unsupported; both cores exercise external SysTick, ignore unselected source updates in both directions and check default unprivileged denial; both calibration banks remain read-only100000 through tick/CPU-clock changes per section8.5 prose, with contradictory table198/SDK reset0 unresolved and no silicon qualification",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 23, 324508639, 0, 12, 3, 12, 0, 1, 1, 0, 4, 5, 33280, 0, 1074823168, 610839776],
+        [1129270608, 1, 23, 324508639, 0, 17, 3, 17, 0, 1, 1, 0, 4, 5, 33280, 0, 1074823180, 610839776]
+      ]
+    },
+    "22": {
+      "id": "B03-pad-isolation-and-access-policy",
+      "source": "pinned pads_bank0.h/pads_qspi.h ISO/OD/PUE/PDE/reset fields and ACCESSCTRL_PADS_BANK0/QSPI; digital control subset rejects drive-strength changes and unmodeled registers with model-only faults; both core master and user tightening",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 22, 324508639, 278, 22, 22, 22, 150, 22, 26, 22, 4, 5, 33280, 0, 1073971204, 610839776],
+        [1129270608, 1, 22, 324508639, 342, 86, 86, 86, 214, 86, 90, 86, 4, 5, 33280, 0, 1074003972, 610839776]
+      ]
+    },
+    "21": {
+      "id": "S03-powman-nonsecure-write-hardwired-denial",
+      "source": "RP2350 12.10.1 and POWMAN_TIMER_NONSEC_WRITE: other POWMAN registers cannot be written from Non-secure despite ACCESSCTRL NSP grant; distinct SCRATCH0/BOOT3 canaries and canonical/XOR/SET/CLR probes",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 21, 324508639, 0, 1369948221, 0, 0, 0, 0, 0, 0, 4, 5, 33280, 0, 1074802864, 610839776],
+        [1129270608, 1, 21, 324508639, 0, 1369948222, 0, 0, 0, 0, 0, 0, 4, 5, 33280, 0, 1074802908, 610839776]
+      ]
+    },
+    "20": {
+      "id": "S05-rcp-prng-table-and-independent-core-state",
+      "source": "RP2350 3.6.3.6 table119 and 3.6.3.7.5; current-state output then step is an explicit unqualified phase assumption, not a silicon oracle; two seeds0/ffffff, zero escape, delayed advance, unchanged lower40 canary bits",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 20, 324508639, 0, 148, 47, 2532307968, 16, 2532307968, 102, 4, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 20, 324508639, 255, 107, 68, 2532307968, 225, 2532307968, 7, 14, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "19": {
+      "id": "B03-synthetic-otp-locks-and-sysinfo-policy",
+      "initial_state": "RAM bootstrap; salts invalid; no ROM execution; synthetic OTP fixture v1 (not silicon)",
+      "source": "RP2350 13.1/13.5/13.6, SYSINFO/ACCESSCTRL, PSM force-control and POWMAN 6.4 fixed powered-on/stopped-timer contracts; explicit synthetic OTP v1, not physical identity; unsupported SBPI/GITREF/power/timer/wake transition diagnostic faults only in model",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 19, 324508639, 1985229328, 4275878552, 406032, 4294967295, 8, 12, 7, 0, 8, 5, 33280, 0, 1074798732, 610839776],
+        [1129270608, 1, 19, 324508639, 805325095, 1, 2, 805325095, 1, 0, 0, 0, 3, 5, 33280, 0, 1073840132, 610839776]
+      ]
+    },
+    "18": {
+      "id": "B03-raw-trng-sha256-and-privilege",
+      "source": "RP2350 12.12 raw TRNG / 12.13 SHA256, FIPS 180-4 abc example, ACCESSCTRL defaults b8/f8; unsupported conditioned mode faults only in model",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 18, 324508639, 0, 1, 1, 0, 3, 0, 0, 0, 2, 5, 33280, 0, 1074725124, 610839776],
+        [1129270608, 1, 18, 324508639, 3128432319, 2399260650, 1094795486, 1571693091, 2953011619, 2518121116, 3021012833, 4060091821, 1, 5, 33280, 0, 1074757632, 610839776]
+      ]
+    },
+    "17": {
+      "id": "B03-reset-requests-and-modeled-consumer-readiness",
+      "source": "RP2350 7.5 RESET/RESET_DONE/WDSEL and APB atomic aliases; ACCESSCTRL_RESETS reset 0xfc; modeled TRNG/SYSINFO readiness. Per-core WDSEL SET/read/CLR must preserve RESET and the other core's selection; reserved offset0xc faults in the model",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 17, 324508639, 33554432, 0, 33554432, 33554432, 33554432, 33554432, 0, 33554432, 2, 5, 33280, 0, 1073872908, 610839776],
+        [1129270608, 1, 17, 324508639, 131072, 0, 131072, 131072, 131072, 131072, 0, 131072, 2, 5, 33280, 0, 1073872908, 610839776]
+      ]
+    },
+    "16": {
+      "id": "B03-clocks-all-enabled-profile-and-privilege",
+      "source": "RP2350 8.1.3.5 / clocks.h WAKE_EN0/1 masks/reset; ACCESSCTRL_CLOCKS reset 0xb8; emulator profile rejects unimplemented gate closure with BusFault (not silicon behavior)",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 16, 324508639, 4294967295, 2147483647, 4294967295, 2147483647, 0, 0, 0, 0, 3, 5, 33280, 0, 1073807536, 610839776],
+        [1129270608, 1, 16, 324508639, 4294967295, 2147483647, 4294967295, 2147483647, 0, 0, 0, 0, 3, 5, 33280, 0, 1073807536, 610839776]
+      ]
+    },
+    "15": {
+      "id": "B03-reset-reasons-watchdog-scratch-and-privilege",
+      "source": "RP2350 6.4 CHIP_RESET and 12.9 WATCHDOG; both cores establish initial REASON zero and distinct scratch, then core0 configures tick4/countdown with no selected reset outputs. Both observe TIMER reason1 and expired CTRL.TIME zero, then actual SU REASON read and LOAD write precise-fault with exact PCs/addresses. ACCESSCTRL_WATCHDOG reset0xb8; functional countdown, not silicon timing",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 15, 324508639, 524288, 0, 1369899264, 0, 1, 0, 0, 0, 2, 5, 33280, 0, 1074626564, 610839776],
+        [1129270608, 1, 15, 324508639, 524288, 0, 1369899265, 0, 1, 0, 0, 0, 2, 5, 33280, 0, 1074626564, 610839776]
+      ]
+    },
+    "14": {
+      "id": "S01-bootram-physical-fetch-disconnected",
+      "source": "RP2350 4.3: APB BOOTRAM has no processor instruction port, irrespective of MPU; Armv8-M IBUSERR",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 14, 324508639, 1198530650, 0, 0, 0, 0, 0, 0, 0, 1, 5, 256, 0, 0, 610839776],
+        [1129270608, 1, 14, 324508639, 1198530650, 0, 0, 0, 0, 0, 0, 0, 1, 5, 256, 0, 0, 610839776]
+      ]
+    },
+    "12": {
+      "id": "S03-bootram-nonsecure-read-denied",
+      "source": "RP2350 4.3 hardwired Secure-only BOOTRAM; Armv8-M BFHFNMINS=0 routes BusFault Secure; PRECISERR/BFARVALID",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 12, 324508639, 0, 1369948221, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 1074659328, 610839776],
+        [1129270608, 1, 12, 324508639, 0, 1369948221, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 1074659328, 610839776]
+      ]
+    },
+    "13": {
+      "id": "S03-bootram-nonsecure-write-denied",
+      "source": "RP2350 4.3 hardwired Secure-only BOOTRAM; denied NS write preserves Secure canary; Armv8-M BFHFNMINS=0",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 13, 324508639, 0, 1369948221, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 1074659328, 610839776],
+        [1129270608, 1, 13, 324508639, 0, 1369948221, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 1074659328, 610839776]
+      ]
+    },
+    "11": {
+      "id": "B03-bootram-two-core-lock-and-cfgreset",
+      "source": "RP2350 4.3/4.3.1 BOOTLOCK5 claim mask 0x20, shared RAM/write-once; 10.6.2 CFGRESET excludes LOCK",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 11, 324508639, 32, 1369948221, 307639416, 252, 4, 0, 0, 0, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 11, 324508639, 0, 1369948221, 307639416, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "1": {
+      "id": "S03-cpu-master-and-tighten",
+      "source": "RP2350 10.6, 10.6.2, ACCESSCTRL_UART0; Armv8-M BusFault PRECISERR/BFARVALID",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 1, 324508639, 17, 0, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 1074204640, 610839776],
+        [1129270608, 1, 1, 324508639, 0, 0, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 1074204640, 610839776]
+      ]
+    },
+    "2": {
+      "id": "S05-rcp-status-disabled-and-absent",
+      "source": "RP2350 3.6.3.1, 3.6.3.7.1; M33 CPACR/NSACR; Armv8-M UsageFault NOCP. Release8 Table220: BFAR is UNKNOWN with BFARVALID clear; fixture v2 seeds BFAR62a91c53 and publishes canonical0 only while invalid, never treating UNKNOWN as a fault address",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 2, 324508639, 12779715, 0, 0, 0, 0, 0, 0, 0, 2, 6, 524288, 0, 0, 610839776],
+        [1129270608, 1, 2, 324508639, 12779715, 0, 0, 0, 0, 0, 0, 0, 2, 6, 524288, 0, 0, 610839776]
+      ]
+    },
+    "3": {
+      "id": "S01-rom-data-tt-versus-fetch",
+      "source": "RP2350 10.2.2 table 943; Armv8-M SecureFault INVTRAN; identified ROM bytes at 0x7d00",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 3, 324508639, 2117143709, 4194304, 2117143709, 0, 0, 0, 0, 0, 2, 7, 0, 16, 0, 610839776],
+        [1129270608, 1, 3, 324508639, 2117143709, 4194304, 2117143709, 0, 0, 0, 0, 0, 2, 7, 0, 16, 0, 610839776]
+      ]
+    },
+    "4": {
+      "id": "S03-cpu-privilege",
+      "source": "RP2350 10.6.2, ACCESSCTRL_UART0 SP/SU; Armv8-M CONTROL.nPRIV and precise BusFault",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 4, 324508639, 17, 0, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 1074204640, 610839776],
+        [1129270608, 1, 4, 324508639, 17, 0, 0, 0, 0, 0, 0, 0, 1, 5, 33280, 0, 1074204640, 610839776]
+      ]
+    },
+    "8": {
+      "id": "S05-rcp-initialize-canaries-counter-wrap",
+      "source": "RP2350 3.6.3.1/3.6.3.5/3.6.3.7; public asymmetric salts 123456789abcdef0 / 876543210fedcba9, tags a6/39; count fe/ff/00",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 8, 324508639, 12779715, 2768282880, 2684354560, 445018624, 2241783808, 1, 0, 0, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 8, 324508639, 12779715, 2768282880, 2684354560, 1271574272, 3570114560, 1, 0, 0, 0, 0, 0, 0, 0, 610839776]
+      ]
+    },
+    "9": {
+      "id": "S05-rcp-duplicate-salt-cross-core-nmi-stall",
+      "source": "RP2350 3.6.3.1/3.6.3.4; duplicate initialization must fault both cores; next RCP instruction stalls in NMI",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 9, 324508639, 12779715, 2768282880, 2684354560, 445018624, 2241783808, 1, 0, 0, 1, 2, 0, 0, 0, 610839776],
+        [1129270608, 1, 9, 324508639, 12779715, 2768282880, 2684354560, 1271574272, 3570114560, 1, 0, 0, 1, 2, 0, 0, 0, 610839776]
+      ]
+    },
+    "10": {
+      "id": "S05-rcp-panic-self-stall-other-nmi",
+      "source": "RP2350 3.6.3.7.7; panic stalls initiator and immediately faults other core",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 10, 324508639, 12779715, 2768282880, 2684354560, 445018624, 2241783808, 1, 0, 0, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 10, 324508639, 12779715, 2768282880, 2684354560, 1271574272, 3570114560, 1, 0, 0, 1, 2, 0, 0, 0, 610839776]
+      ]
+    },
+    "7": {
+      "id": "S01-cached-rom-data-versus-fetch",
+      "source": "RP2350 10.2.2 table 943; same differing attribution as case3 at page-interior 0x5000; immutable ROM word",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 7, 324508639, 4064465175, 4194304, 4064465175, 0, 0, 0, 0, 0, 2, 7, 0, 16, 0, 610839776],
+        [1129270608, 1, 7, 324508639, 4064465175, 4194304, 4064465175, 0, 0, 0, 0, 0, 2, 7, 0, 16, 0, 610839776]
+      ]
+    },
+    "6": {
+      "id": "S05-nsacr-denial-secure-fault-bank",
+      "source": "RP2350 3.6.3.1; Armv8-M NSACR CP7 denial targets Secure UsageFault/CFSR.NOCP",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 6, 324508639, 0, 0, 0, 0, 0, 0, 0, 0, 1, 6, 524288, 0, 0, 610839776],
+        [1129270608, 1, 6, 324508639, 0, 0, 0, 0, 0, 0, 0, 0, 1, 6, 524288, 0, 0, 610839776]
+      ]
+    },
+    "5": {
+      "id": "S03-cpu-allow-dma-deny",
+      "source": "RP2350 10.6.2, ACCESSCTRL_UART0 CORE0/CORE1/DMA bits; DMA-origin test initiator is QEMU-only",
+      "timeout_seconds": 10,
+      "cores": [
+        [1129270608, 0, 5, 324508639, 17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 610839776],
+        [1129270608, 1, 5, 324508639, 17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 610839776]
+      ]
+    }
+  }
+}
