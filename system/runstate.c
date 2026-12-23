@@ -30,7 +30,9 @@
 #include "crypto/cipher.h"
 #include "crypto/init.h"
 #include "exec/cpu-common.h"
+#include "exec/icount.h"
 #include "gdbstub/syscalls.h"
+#include "hw/core/cpu.h"
 #include "hw/core/boards.h"
 #include "hw/core/resettable.h"
 #include "migration/misc.h"
@@ -741,7 +743,23 @@ void qemu_system_reset_request(ShutdownCause reason)
     } else {
         reset_requested = reason;
     }
-    cpu_stop_current();
+    if (icount_enabled()) {
+        CPUState *cpu;
+
+        /*
+         * No vCPU may run between the request and the reset: under icount
+         * how far another vCPU (or this one, when a device timer asked)
+         * would get before the main loop pauses them depends on host
+         * thread timing, and its stores and its instructions would show
+         * after the reset.
+         */
+        CPU_FOREACH(cpu) {
+            cpu->stop = true;
+            qemu_cpu_kick(cpu);
+        }
+    } else {
+        cpu_stop_current();
+    }
     qemu_notify_event();
 }
 

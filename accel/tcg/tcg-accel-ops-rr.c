@@ -31,6 +31,7 @@
 #include "qemu/main-loop.h"
 #include "qemu/notify.h"
 #include "qemu/guest-random.h"
+#include "system/reset.h"
 #include "exec/cpu-common.h"
 #include "tcg/startup.h"
 #include "tcg-accel-ops.h"
@@ -189,6 +190,20 @@ static int rr_cpu_count(void)
  * elsewhere.
  */
 
+/*
+ * Set by every system reset: the round-robin loop then starts its next round
+ * at first_cpu. Where the loop was when the main loop paused it for the
+ * reset depends on host thread timing (the reset is requested from a timer
+ * the main loop or the vCPU thread may run), so without this the vCPU that
+ * runs first after a guest-requested reset is not deterministic under icount.
+ */
+static bool rr_restart_round;
+
+static void rr_system_reset(void *opaque)
+{
+    qatomic_set(&rr_restart_round, true);
+}
+
 static void *rr_cpu_thread_fn(void *arg)
 {
     Notifier force_rcu;
@@ -267,7 +282,7 @@ static void *rr_cpu_thread_fn(void *arg)
 
         replay_mutex_unlock();
 
-        if (!cpu) {
+        if (qatomic_xchg(&rr_restart_round, false) || !cpu) {
             cpu = first_cpu;
         }
 
@@ -338,6 +353,8 @@ void rr_start_vcpu_thread(CPUState *cpu)
     if (!single_tcg_cpu_thread) {
         single_tcg_halt_cond = cpu->halt_cond;
         single_tcg_cpu_thread = cpu->thread;
+
+        qemu_register_reset(rr_system_reset, NULL);
 
         /* share a single thread for all cpus with TCG */
         snprintf(thread_name, VCPU_THREAD_NAME_SIZE, "ALL CPUs/TCG");
