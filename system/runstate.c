@@ -417,6 +417,7 @@ int vm_state_notify(bool running, RunState state)
 }
 
 static ShutdownCause reset_requested;
+static ShutdownCause reset_in_progress;
 static ShutdownCause shutdown_requested;
 static int shutdown_exit_code = EXIT_SUCCESS;
 static int shutdown_signal;
@@ -449,6 +450,11 @@ bool qemu_force_shutdown_requested(void)
 ShutdownCause qemu_reset_requested_get(void)
 {
     return reset_requested;
+}
+
+ShutdownCause qemu_system_reset_cause(void)
+{
+    return reset_in_progress;
 }
 
 /* A vCPU's debug stop (breakpoint, single step) waits for the main loop's vm_stop */
@@ -527,6 +533,7 @@ static int qemu_debug_requested(void)
  */
 void qemu_system_reset(ShutdownCause reason)
 {
+    ShutdownCause previous = reset_in_progress;
     MachineClass *mc = current_machine ? MACHINE_GET_CLASS(current_machine) : NULL;
     AccelClass *ac = ACCEL_GET_CLASS(current_accel());
     bool force_vmfd_change =
@@ -569,11 +576,13 @@ void qemu_system_reset(ShutdownCause reason)
         }
     }
 
+    reset_in_progress = reason;
     if (mc && mc->reset) {
         mc->reset(current_machine, type);
     } else {
         qemu_devices_reset(type);
     }
+    reset_in_progress = previous;
     switch (reason) {
     case SHUTDOWN_CAUSE_NONE:
     case SHUTDOWN_CAUSE_SUBSYSTEM_RESET:

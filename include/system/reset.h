@@ -109,6 +109,9 @@ void qemu_register_reset_nosnapshotload(QEMUResetHandler *func, void *opaque);
  */
 void qemu_unregister_reset(QEMUResetHandler *func, void *opaque);
 
+/* Cause being dispatched under the BQL, not a queued or diverted request. */
+ShutdownCause qemu_system_reset_cause(void);
+
 /**
  * qemu_devices_reset: Perform a complete system reset
  * @reason: type of the reset
