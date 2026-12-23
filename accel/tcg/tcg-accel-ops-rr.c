@@ -30,6 +30,7 @@
 #include "exec/icount.h"
 #include "qemu/main-loop.h"
 #include "qemu/notify.h"
+#include "system/runstate.h"
 #include "qemu/guest-random.h"
 #include "system/reset.h"
 #include "exec/cpu-common.h"
@@ -96,10 +97,13 @@ static void rr_start_kick_timer(void)
     if (!rr_kick_vcpu_timer && CPU_NEXT(first_cpu)) {
         /*
          * The kick is a SCHEDULER timer, so no idle warp targets it; it still
-         * limits icount budgets (QEMU_TIMER_ATTR_ALL).
+         * limits icount budgets (QEMU_TIMER_ATTR_ALL). A machine can also mark
+         * it EXTERNAL with icount_kick_external.
          */
         rr_kick_vcpu_timer = timer_new_full(NULL, QEMU_CLOCK_VIRTUAL, SCALE_NS,
-                                            QEMU_TIMER_ATTR_SCHEDULER,
+                                            QEMU_TIMER_ATTR_SCHEDULER |
+                                            (icount_kick_external ?
+                                             QEMU_TIMER_ATTR_EXTERNAL : 0),
                                             rr_kick_thread, NULL);
     }
     if (rr_kick_vcpu_timer && !timer_pending(rr_kick_vcpu_timer)) {
@@ -198,6 +202,30 @@ static int rr_cpu_count(void)
  * elsewhere.
  */
 
+/* Idle warps per main-loop round trip; see rr_cpu_thread_fn. */
+#define RR_IDLE_WARPS 64
+
+/*
+ * No queued work, stop request or stopped CPU for rr_wait_io_event(), and no
+ * reset or shutdown request for the main loop. A stopped CPU counts as idle,
+ * so without these checks device timers could keep firing while a reset,
+ * shutdown or vmstop (which stops the CPUs) waits for the main loop.
+ */
+static bool rr_no_cpu_events(void)
+{
+    CPUState *cpu;
+
+    if (qemu_reset_requested_get() || qemu_shutdown_requested_get()) {
+        return false;
+    }
+    CPU_FOREACH(cpu) {
+        if (!cpu_work_list_empty(cpu) || cpu->stop || cpu_is_stopped(cpu)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /*
  * Set by every system reset: the round-robin loop then starts its next round
  * at first_cpu. Where the loop was when the main loop paused it for the
@@ -216,6 +244,7 @@ static void *rr_cpu_thread_fn(void *arg)
 {
     Notifier force_rcu;
     CPUState *cpu = arg;
+    unsigned idle_warps = 0;
 
     assert(tcg_enabled());
     rcu_register_thread();
@@ -260,11 +289,37 @@ static void *rr_cpu_thread_fn(void *arg)
         }
 
         if (icount_enabled() && all_cpu_threads_idle()) {
+            /* As in rr_wait_io_event(), a vCPU scheduling kick is not a
+             * guest deadline. Rearm it there once a CPU wakes up. */
+            if (icount_batch_idle) {
+                rr_stop_kick_timer();
+            }
             /*
-             * When all cpus are sleeping (e.g in WFI), to avoid a deadlock
-             * in the main_loop, wake it up in order to start the warp timer.
+             * With sleep=off, warp to the next deadline and run its timers
+             * here instead of a main-loop round trip per deadline. Every
+             * RR_IDLE_WARPS-th idle wait still goes through the main loop,
+             * so it gets the BQL; both paths compute the same warp.
              */
-            qemu_notify_event();
+            if (icount_batch_idle && rr_no_cpu_events() &&
+                ++idle_warps % RR_IDLE_WARPS && icount_idle_warp()) {
+                icount_handle_deadline();
+                if (all_cpu_threads_idle()) {
+                    bql_unlock();
+                    bql_lock();
+                    continue;
+                }
+            } else {
+                if (icount_batch_idle) {
+                    qatomic_set(&icount_idle_main_waits,
+                                icount_idle_main_waits + 1);
+                }
+                /*
+                 * When all cpus are sleeping (e.g in WFI), to avoid a deadlock
+                 * in the main_loop, wake it up in order to start the warp
+                 * timer.
+                 */
+                qemu_notify_event();
+            }
         }
 
         rr_wait_io_event();

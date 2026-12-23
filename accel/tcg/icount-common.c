@@ -49,6 +49,9 @@ static bool icount_sleep = true;
 #define MAX_ICOUNT_SHIFT 10
 
 bool icount_align_option;
+bool icount_batch_idle;
+bool icount_kick_external;
+uint64_t icount_idle_warps, icount_idle_warped_ns, icount_idle_main_waits;
 
 /* Do not count executed instructions */
 ICountMode use_icount = ICOUNT_DISABLED;
@@ -417,6 +420,35 @@ void icount_start_warp_timer(void)
     } else if (deadline == 0) {
         qemu_clock_notify(QEMU_CLOCK_VIRTUAL);
     }
+}
+
+bool icount_idle_warp(void)
+{
+    int64_t deadline;
+
+    assert(icount_enabled());
+    if (icount_sleep || replay_mode != REPLAY_MODE_NONE || qtest_enabled() ||
+        !runstate_is_running() || !all_cpu_threads_idle()) {
+        return false;
+    }
+    /* Same deadline set and bias update as icount_start_warp_timer(). */
+    deadline = qemu_clock_deadline_ns_all(QEMU_CLOCK_VIRTUAL,
+                                          ~(QEMU_TIMER_ATTR_EXTERNAL |
+                                            QEMU_TIMER_ATTR_SCHEDULER));
+    if (deadline < 0) {
+        return false;
+    }
+    if (deadline > 0) {
+        seqlock_write_lock(&timers_state.vm_clock_seqlock,
+                           &timers_state.vm_clock_lock);
+        qatomic_set(&timers_state.qemu_icount_bias,
+                    timers_state.qemu_icount_bias + deadline);
+        seqlock_write_unlock(&timers_state.vm_clock_seqlock,
+                             &timers_state.vm_clock_lock);
+    }
+    qatomic_set(&icount_idle_warps, icount_idle_warps + 1);
+    qatomic_set(&icount_idle_warped_ns, icount_idle_warped_ns + deadline);
+    return true;
 }
 
 void icount_account_warp_timer(void)

@@ -24,6 +24,12 @@ typedef enum {
 
 #ifdef CONFIG_TCG
 extern ICountMode use_icount;
+/* Startup opt-in for machines that tolerate deferred main-loop service. */
+extern bool icount_batch_idle;
+/* The round-robin kick bounds CPU budgets but is never an idle warp target. */
+extern bool icount_kick_external;
+/* Idle warps taken in the vCPU thread, ns they advanced, idle waits sent to the main loop. */
+extern uint64_t icount_idle_warps, icount_idle_warped_ns, icount_idle_main_waits;
 #define icount_enabled() (use_icount)
 #else
 #define icount_enabled() ICOUNT_DISABLED
@@ -71,6 +77,12 @@ int64_t icount_round(int64_t count);
 /* if the CPUs are idle, start accounting real time to virtual clock. */
 void icount_start_warp_timer(void);
 void icount_account_warp_timer(void);
+/*
+ * With sleep=off and every vCPU idle, advance QEMU_CLOCK_VIRTUAL to its next
+ * deadline from the vCPU thread, exactly as icount_start_warp_timer() would
+ * from the main loop. Returns true when a deadline is now due.
+ */
+bool icount_idle_warp(void);
 void icount_notify_exit(void);
 
 #endif /* EXEC_ICOUNT_H */
